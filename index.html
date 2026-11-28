@@ -1,0 +1,1859 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <title>AP-ComPlus-PhotoBooth</title>
+
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+      :root {
+        --bg: #0f172a;
+        --bg-gradient: radial-gradient(circle at top, #1e3a8a 0%, #0f172a 70%);
+        --panel: #1e293b;
+        --panel2: #334155;
+        --border: rgba(255, 255, 255, 0.1);
+
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --secondary: #0ea5e9;
+        --secondary-hover: #0284c7;
+        --danger: #ef4444;
+        --danger-hover: #dc2626;
+        --success: #10b981;
+
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+        overflow: hidden;
+      }
+      body {
+        background: var(--bg-gradient);
+        color: var(--text);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+      .hidden {
+        display: none !important;
+      }
+
+      /* Background Layer */
+      #bg-layer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: -2;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        filter: blur(12px) brightness(0.4);
+        transform: scale(1.1);
+        transition: background-image 0.5s ease;
+        pointer-events: none;
+      }
+
+      /* Topbar */
+      .topbar {
+        flex-shrink: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px;
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 22px;
+        letter-spacing: 0.05em;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand span {
+        color: var(--secondary);
+      }
+      .nav {
+        display: flex;
+        gap: 12px;
+      }
+
+      /* Buttons */
+      button {
+        border: 0;
+        border-radius: 12px;
+        padding: 12px 24px;
+        font-size: 16px;
+        font-weight: 700;
+        color: white;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-family: inherit;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .primary {
+        background: var(--primary);
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+      }
+      .primary:hover {
+        background: var(--primary-hover);
+      }
+      .secondary {
+        background: var(--secondary);
+        box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4);
+      }
+      .secondary:hover {
+        background: var(--secondary-hover);
+      }
+      .danger {
+        background: var(--danger);
+      }
+      .danger:hover {
+        background: var(--danger-hover);
+      }
+      .ghost {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--border);
+      }
+      .ghost:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .big {
+        font-size: 20px;
+        padding: 18px 40px;
+        border-radius: 16px;
+      }
+      .small {
+        font-size: 14px;
+        padding: 8px 16px;
+        border-radius: 8px;
+      }
+      .block {
+        width: 100%;
+      }
+
+      /* Main Container */
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 16px 24px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* Screens */
+      .screen {
+        display: none;
+        flex-direction: column;
+        height: 100%;
+        width: 100%;
+        animation: fadeIn 0.4s ease;
+      }
+      .screen.active {
+        display: flex;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      /* SCREEN: START */
+      .hero {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        flex: 1;
+        text-align: center;
+        gap: 24px;
+      }
+      .hero h1 {
+        font-size: clamp(40px, 6vw, 80px);
+        margin: 0;
+        font-weight: 900;
+        line-height: 1.1;
+      }
+      .hero p {
+        font-size: clamp(16px, 2.5vw, 24px);
+        color: var(--muted);
+        margin: 0;
+      }
+      .hero-logo {
+        width: clamp(150px, 30vh, 250px);
+        height: clamp(150px, 30vh, 250px);
+        border-radius: 50%;
+        object-fit: contain;
+        background: white;
+        padding: 10px;
+        animation: float 4s ease-in-out infinite;
+        box-shadow: var(--shadow);
+      }
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-15px);
+        }
+      }
+
+      .mode-selector {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 20px;
+      }
+      .mode-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 24px 40px;
+        background: var(--panel);
+        border: 3px solid transparent;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        min-width: 240px;
+      }
+      .mode-btn:hover {
+        border-color: var(--secondary);
+        transform: translateY(-5px);
+        background: var(--panel2);
+      }
+      .mode-btn .icon {
+        font-size: 48px;
+      }
+      .mode-btn .title {
+        font-size: 22px;
+        font-weight: 800;
+        color: white;
+      }
+      .mode-btn .desc {
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      /* SCREEN: TEMPLATE */
+      .template-container {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 8px;
+      }
+      h2 {
+        font-size: clamp(24px, 3vw, 32px);
+        margin: 0 0 16px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      .template-grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      }
+      .template-card {
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 12px;
+        cursor: pointer;
+        border: 3px solid transparent;
+        transition: all 0.2s;
+        text-align: center;
+      }
+      .template-card:hover {
+        border-color: var(--secondary);
+        transform: translateY(-4px);
+      }
+      .template-card img {
+        width: 100%;
+        height: 220px;
+        object-fit: contain;
+        border-radius: 8px;
+        background: #000;
+      }
+      .template-card h3 {
+        margin: 12px 0 0;
+        font-size: 16px;
+      }
+
+      /* SCREEN: CAMERA */
+      .camera-toolbar {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+        flex-shrink: 0;
+        align-items: center;
+      }
+      .camera-control-group {
+        flex: 1;
+        min-width: 250px;
+      }
+      .camera-buttons {
+        display: flex;
+        gap: 8px;
+      }
+
+      select,
+      input[type="text"],
+      input[type="number"],
+      textarea {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        font-size: 15px;
+        font-family: inherit;
+        width: 100%;
+      }
+      select:focus,
+      input:focus,
+      textarea:focus {
+        outline: none;
+        border-color: var(--secondary);
+      }
+
+      .camera-main-area {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 16px;
+        margin-bottom: 12px;
+      }
+
+      .countdown-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100px;
+        flex-shrink: 0;
+      }
+
+      .btn-countdown {
+        background: var(--panel);
+        color: var(--muted);
+        border: 2px solid var(--panel2);
+        padding: 16px 10px;
+        font-size: 18px;
+        border-radius: 14px;
+        font-weight: 800;
+        transition: all 0.2s;
+        box-shadow: none;
+      }
+
+      .btn-countdown.active {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: white;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+        transform: scale(1.05);
+      }
+
+      .preview-wrap {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+        background: #000;
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: var(--shadow);
+        border: 2px solid var(--panel2);
+      }
+      #preview {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .preview-overlay {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 6px 14px;
+        border-radius: 99px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .preview-overlay.live {
+        color: var(--success);
+        border: 1px solid var(--success);
+      }
+      .preview-overlay.live::before {
+        content: "";
+        display: block;
+        width: 8px;
+        height: 8px;
+        background: var(--success);
+        border-radius: 50%;
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.4;
+        }
+      }
+
+      #countdown {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(8px);
+        font-size: clamp(100px, 20vw, 250px);
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 10px 50px rgba(0, 0, 0, 1);
+        z-index: 20;
+      }
+      #countdown.visible {
+        display: flex;
+      }
+
+      /* Thumbs */
+      .thumbs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        flex-shrink: 0;
+        height: 100px;
+      }
+      .thumb {
+        background: var(--panel);
+        border-radius: 12px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      .thumb-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        text-align: center;
+        margin-bottom: 4px;
+      }
+      .thumb-img,
+      .thumb-empty {
+        flex: 1;
+        border-radius: 8px;
+        background: #000;
+        object-fit: contain;
+        width: 100%;
+        height: 100%;
+      }
+      .thumb-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px dashed var(--panel2);
+      }
+      .thumb.filled .thumb-img {
+        border: 2px solid var(--secondary);
+      }
+
+      /* SCREEN: REVIEW */
+      .scroll-area {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+      .review-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      .review-card {
+        background: var(--panel);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+      }
+      .review-card img {
+        width: 100%;
+        aspect-ratio: 4/3;
+        object-fit: contain;
+        border-radius: 8px;
+        background: #000;
+        margin-bottom: 12px;
+      }
+
+      /* SCREEN: RESULT */
+      .result-wrap {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 16px;
+        margin-bottom: 16px;
+        overflow: hidden;
+      }
+      .result-img {
+        max-height: 100%;
+        max-width: 100%;
+        width: auto;
+        height: auto;
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        background: #fff;
+        object-fit: contain;
+      }
+
+      /* Actions */
+      .actions {
+        flex-shrink: 0;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      /* MODAL / ADMIN */
+      .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        background: rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .modal-content {
+        background: var(--panel);
+        border-radius: 20px;
+        padding: 24px;
+        max-width: 700px;
+        width: 100%;
+        max-height: 90vh;
+        overflow-y: auto;
+        box-shadow: var(--shadow);
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+      }
+      .form-group {
+        margin-bottom: 16px;
+      }
+      .form-group label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .divider {
+        height: 1px;
+        background: var(--border);
+        margin: 20px 0;
+      }
+
+      /* FLASH & PRINT */
+      #flash {
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 100;
+      }
+      #flash.fire {
+        animation: flash 0.4s ease-out;
+      }
+      @keyframes flash {
+        0% {
+          opacity: 0;
+        }
+        15% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      .print-area {
+        display: none;
+      }
+      @media print {
+        body * {
+          display: none !important;
+          visibility: hidden;
+        }
+        .print-area,
+        .print-area * {
+          display: block !important;
+          visibility: visible !important;
+        }
+        .print-area {
+          display: block !important;
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+        }
+        .print-area img {
+          width: 5cm;
+          height: 15cm;
+          display: block;
+          margin: 0 auto;
+          object-fit: contain;
+        }
+        @page {
+          size: 5cm 15cm;
+          margin: 0;
+        }
+      }
+
+      /* RESPONSIVE */
+      @media (max-width: 1024px) {
+        .review-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 768px) {
+        .topbar {
+          padding: 10px 16px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        main {
+          padding: 12px;
+        }
+
+        .mode-selector {
+          flex-direction: column;
+          width: 100%;
+          max-width: 300px;
+        }
+        .mode-btn {
+          padding: 16px;
+          min-width: 100%;
+        }
+
+        .camera-toolbar {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .camera-control-group {
+          width: 100%;
+        }
+        .camera-buttons {
+          width: 100%;
+        }
+        .camera-buttons button {
+          flex: 1;
+        }
+
+        .camera-main-area {
+          flex-direction: column;
+        }
+        .countdown-panel {
+          flex-direction: row;
+          width: 100%;
+          overflow-x: auto;
+          padding-bottom: 4px;
+        }
+        .btn-countdown {
+          flex: 1;
+          padding: 12px 8px;
+          font-size: 16px;
+        }
+
+        .thumbs {
+          height: 70px;
+          gap: 6px;
+        }
+        .thumb-label {
+          font-size: 10px;
+        }
+
+        .review-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .actions {
+          flex-direction: column;
+        }
+        .actions button {
+          width: 100%;
+        }
+        .big {
+          padding: 16px;
+          font-size: 18px;
+        }
+
+        .result-img {
+          max-height: calc(100vh - 260px);
+        }
+      }
+      @media (max-width: 480px) {
+        .review-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bg-layer"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <img
+          src="img/logo.jpg"
+          style="
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: contain;
+            background: white;
+          "
+          alt="Logo"
+          onerror="this.style.display = 'none'"
+        />
+        AP-ComPlus<span>PhotoBooth</span>
+      </div>
+      <div class="nav">
+        <button class="ghost small" id="btnReset">↺ รีเซ็ต</button>
+        <button class="secondary small" id="btnAdmin">⚙️ ตั้งค่า</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- SCREEN: START -->
+      <section id="screen-start" class="screen active">
+        <div class="hero">
+          <img
+            src="img/logo.jpg"
+            class="hero-logo"
+            alt="โลโก้ระบบ"
+            onerror="this.style.display = 'none'"
+          />
+          <div>
+            <h1>ยินดีต้อนรับ</h1>
+            <p>กรุณาเลือกประเภทการใช้งาน</p>
+          </div>
+
+          <div class="mode-selector">
+            <button class="mode-btn" id="btnStartBooth">
+              <span class="icon">📸</span>
+              <span class="title">โฟโต้บูธ</span>
+              <span class="desc">ถ่ายภาพ 4 ช่อง</span>
+            </button>
+            <button class="mode-btn" id="btnStartBadge">
+              <span class="icon">📌</span>
+              <span class="title">เข็มกลัด</span>
+              <span class="desc">ถ่ายภาพ 1 ช่อง</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: TEMPLATE -->
+      <section id="screen-template" class="screen">
+        <h2 id="templateTitle">เลือกรูปแบบกรอบภาพ</h2>
+        <div class="template-container">
+          <div id="templatesList" class="template-grid"></div>
+        </div>
+        <div class="actions" style="margin-top: 16px">
+          <button class="ghost" data-go="start">← ย้อนกลับ</button>
+        </div>
+      </section>
+
+      <!-- SCREEN: CAMERA -->
+      <section id="screen-camera" class="screen">
+        <div class="camera-toolbar">
+          <div class="camera-control-group">
+            <select id="cameraSelect">
+              <option>กำลังค้นหากล้อง...</option>
+            </select>
+          </div>
+          <div class="camera-buttons">
+            <button id="btnStartCam" class="secondary">▶ เปิดกล้อง</button>
+            <button id="btnStopCam" class="danger">⏹ หยุดกล้อง</button>
+          </div>
+        </div>
+
+        <div class="camera-main-area">
+          <div class="countdown-panel" id="countdownPanel"></div>
+          <div class="preview-wrap">
+            <video
+              id="preview"
+              autoplay
+              playsinline
+              muted
+              class="hidden"
+            ></video>
+            <div id="previewStatus" class="preview-overlay">กล้องปิดอยู่</div>
+            <div id="countdown"></div>
+          </div>
+        </div>
+
+        <div id="cameraThumbs" class="thumbs"></div>
+
+        <div class="actions">
+          <button id="btnCapture" class="primary" style="flex: 1">
+            📸 เริ่มถ่ายภาพ
+          </button>
+          <button class="ghost" data-go="template">← เปลี่ยนกรอบ</button>
+        </div>
+      </section>
+
+      <!-- SCREEN: REVIEW -->
+      <section id="screen-review" class="screen">
+        <h2>🔍 ตรวจสอบความเรียบร้อย</h2>
+        <div class="scroll-area">
+          <div id="reviewGrid" class="review-grid"></div>
+        </div>
+        <div class="actions">
+          <button id="btnConfirm" class="primary" style="flex: 2">
+            ✅ ยืนยันและสร้างภาพ
+          </button>
+          <button id="btnRetakeAll" class="secondary" style="flex: 1">
+            🔄 ถ่ายใหม่ทั้งหมด
+          </button>
+        </div>
+      </section>
+
+      <!-- SCREEN: RESULT -->
+      <section id="screen-result" class="screen">
+        <h2 style="text-align: center">ภาพสำเร็จรูป</h2>
+        <div class="result-wrap">
+          <img id="resultImg" class="result-img" alt="ผลลัพธ์" />
+        </div>
+        <div class="actions">
+          <button id="btnPrint" class="primary" style="flex: 2">
+            🖨️ สั่งพิมพ์ภาพ
+          </button>
+          <button id="btnDownload" class="secondary" style="flex: 1">
+            💾 ดาวน์โหลด
+          </button>
+          <button id="btnNewSession" class="ghost" style="flex: 1">
+            🏠 เริ่มรอบใหม่
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ADMIN MODAL -->
+    <div id="adminModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>⚙️ ตั้งค่าระบบ (Admin)</h2>
+          <button class="ghost small" id="btnCloseAdmin">✕ ปิด</button>
+        </div>
+
+        <div class="form-group">
+          <label>ระยะเวลานับถอยหลังเริ่มต้น (วินาที)</label>
+          <input type="number" id="adminCountdown" min="1" max="15" value="3" />
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- ตั้งค่าพื้นหลังระบบ -->
+        <h3 style="font-size: 18px; margin-bottom: 16px">
+          🖼️ ตั้งค่าพื้นหลังระบบ
+        </h3>
+        <div class="form-group">
+          <label>อัปโหลดภาพพื้นหลัง (ระบบจะทำการเบลอให้อัตโนมัติ)</label>
+          <input
+            type="file"
+            id="adminBgFile"
+            accept="image/*"
+            style="background: var(--panel2)"
+          />
+        </div>
+        <button
+          id="btnClearBg"
+          class="danger block"
+          style="margin-bottom: 20px"
+        >
+          🗑️ ลบภาพพื้นหลังออก
+        </button>
+
+        <div class="divider"></div>
+
+        <h3 style="font-size: 18px; margin-bottom: 16px">
+          ➕ เพิ่มกรอบภาพใหม่
+        </h3>
+
+        <div class="form-group">
+          <label>ประเภทกรอบภาพ</label>
+          <select id="uploadType">
+            <option value="photobooth">โฟโต้บูธ (4 ช่อง)</option>
+            <option value="badge">เข็มกลัด (1 ช่อง)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>ชื่อกรอบภาพ</label>
+          <input type="text" id="uploadName" value="AP-ComPlus Christmas" />
+        </div>
+        <div class="form-group">
+          <label>ไฟล์ภาพกรอบ (PNG โปร่งใส)</label>
+          <input
+            type="file"
+            id="uploadFile"
+            accept="image/png"
+            style="background: var(--panel2)"
+          />
+        </div>
+        <div class="form-group">
+          <label>โหมดการวางภาพ</label>
+          <select id="uploadMode">
+            <option value="behind" selected>Behind — ภาพอยู่หลังกรอบ</option>
+            <option value="above">Above — ภาพอยู่หน้ากรอบ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>พิกัดช่องภาพ (JSON)</label>
+          <textarea
+            id="uploadSlots"
+            rows="6"
+            style="font-family: monospace; font-size: 13px"
+          >
+[
+  {"x":43,"y":200,"w":492,"h":280},
+  {"x":43,"y":520,"w":492,"h":280},
+  {"x":43,"y":840,"w":492,"h":280},
+  {"x":43,"y":1160,"w":492,"h":280}
+]</textarea
+          >
+        </div>
+        <button id="btnUpload" class="primary block">
+          📤 อัปโหลดขึ้น Firebase
+        </button>
+
+        <div class="divider"></div>
+        <h3 style="font-size: 18px; margin-bottom: 12px">
+          📁 กรอบภาพที่ใช้งานอยู่
+        </h3>
+        <div id="adminTemplatesList"></div>
+
+        <div class="divider"></div>
+        <button id="btnClearData" class="danger block">
+          🗑️ ล้างข้อมูลการตั้งค่า
+        </button>
+      </div>
+    </div>
+
+    <!-- PRINT AREA -->
+    <div id="printArea" class="print-area"><img id="printImage" alt="" /></div>
+    <div id="flash"></div>
+
+    <!-- Firebase Modular SDK -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        getDocs,
+        addDoc,
+        deleteDoc,
+        doc,
+      } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyCXGvef3AbOl2Qzwpn5v9-jsOOILKvyqtk",
+        authDomain: "ap-photo-4slot.firebaseapp.com",
+        projectId: "ap-photo-4slot",
+        storageBucket: "ap-photo-4slot.firebasestorage.app",
+        messagingSenderId: "724862153229",
+        appId: "1:724862153229:web:e173ffc10acad7508a9b44",
+        measurementId: "G-XDEJYL8QR1",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const templatesCollection = collection(db, "templates");
+
+      ("use strict");
+
+      /* =========================================================
+         STATE & CONFIG
+         ========================================================= */
+      const state = {
+        appMode: "photobooth",
+        requiredPhotos: 4,
+        templates: [],
+        settings: { countdown: 3 },
+        photos: [null, null, null, null],
+        selectedTemplate: null,
+        targetSlot: null,
+        output: null,
+        stream: null,
+        currentDeviceId: null,
+        capturing: false,
+        selectedCountdown: 3,
+      };
+
+      const LS_SETTINGS = "apcomplus_photobooth_settings_v1";
+      const LS_BG_IMAGE = "apcomplus_photobooth_bg";
+      const COUNTDOWN_OPTIONS = [3, 5, 7, 10];
+
+      /* =========================================================
+         SWEETALERT2
+         ========================================================= */
+      const Toast = Swal.mixin({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true,
+        background: "#1e293b",
+        color: "#f8fafc",
+      });
+
+      function showToast(message, type = "info") {
+        Toast.fire({
+          icon: type === "primary" ? "info" : type,
+          title: message,
+        });
+      }
+
+      function showConfirm(title, text, icon = "question") {
+        return Swal.fire({
+          title,
+          text,
+          icon,
+          showCancelButton: true,
+          confirmButtonColor: "#2563eb",
+          cancelButtonColor: "#ef4444",
+          confirmButtonText: "ตกลง",
+          cancelButtonText: "ยกเลิก",
+          background: "#1e293b",
+          color: "#f8fafc",
+          customClass: {
+            popup:
+              "border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);",
+          },
+        });
+      }
+
+      /* =========================================================
+         HELPERS
+         ========================================================= */
+      const $ = (id) => document.getElementById(id);
+
+      function showScreen(name) {
+        document
+          .querySelectorAll(".screen")
+          .forEach((s) => s.classList.remove("active"));
+        $(`screen-${name}`).classList.add("active");
+        if (name !== "camera") stopCamera();
+      }
+
+      function sleep(ms) {
+        return new Promise((r) => setTimeout(r, ms));
+      }
+
+      // ฟังก์ชันใหม่: บีบอัดภาพเป็น Base64 (WebP) เพื่อไม่ให้เกิน 1MB
+      async function optimizeImageBase64(file, maxSize = 900000) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              let width = img.width;
+              let height = img.height;
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, width, height);
+
+              // ลองแปลงเป็น WebP (รักษาความโปร่งใสและไฟล์เล็กกว่า PNG มาก)
+              let dataUrl = canvas.toDataURL("image/webp", 0.85);
+
+              // ถ้ายังใหญ่เกินไป ให้ลดขนาดภาพลงเรื่อยๆ
+              let scale = 0.9;
+              while (dataUrl.length > maxSize && scale > 0.1) {
+                width = Math.floor(img.width * scale);
+                height = Math.floor(img.height * scale);
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                dataUrl = canvas.toDataURL("image/webp", 0.85);
+                scale -= 0.1;
+              }
+              resolve(dataUrl);
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      /* =========================================================
+         BACKGROUND MANAGEMENT
+         ========================================================= */
+      function loadBackground() {
+        const savedBg = localStorage.getItem(LS_BG_IMAGE);
+        if (savedBg) {
+          $("bg-layer").style.backgroundImage = `url(${savedBg})`;
+        } else {
+          $("bg-layer").style.backgroundImage = "none";
+        }
+      }
+
+      /* =========================================================
+         FIREBASE TEMPLATE MANAGEMENT
+         ========================================================= */
+      async function fetchTemplatesFromFirebase() {
+        try {
+          const querySnapshot = await getDocs(templatesCollection);
+          const temps = [];
+          querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            temps.push({
+              id: docSnap.id,
+              name: data.name,
+              dataUrl: data.dataUrl,
+              canvas: data.canvas,
+              slots: data.slots,
+              mode: data.mode,
+              type: data.type || "photobooth",
+            });
+          });
+          state.templates = temps;
+        } catch (error) {
+          console.error("Error fetching templates:", error);
+          showToast("ไม่สามารถโหลดกรอบภาพจาก Firebase ได้", "error");
+        }
+      }
+
+      async function renderTemplates() {
+        await fetchTemplatesFromFirebase();
+
+        const filteredTemplates = state.templates.filter(
+          (t) => t.type === state.appMode,
+        );
+
+        const box = $("templatesList");
+        if (!filteredTemplates.length) {
+          box.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);background:var(--panel);border-radius:16px;">ยังไม่มีกรอบภาพในโหมดนี้ — กรุณากดปุ่ม "ตั้งค่า" เพื่ออัปโหลด</div>`;
+          return;
+        }
+
+        box.innerHTML = filteredTemplates
+          .map(
+            (t) => `
+          <div class="template-card" data-tpl="${t.id}">
+            <img src="${t.dataUrl}">
+            <h3>${t.name}</h3>
+          </div>
+        `,
+          )
+          .join("");
+
+        box.querySelectorAll("[data-tpl]").forEach((card) => {
+          card.addEventListener("click", () => {
+            state.selectedTemplate = state.templates.find(
+              (t) => t.id === card.dataset.tpl,
+            );
+            state.photos = [null, null, null, null];
+            state.targetSlot = null;
+            state.output = null;
+            renderCameraThumbs();
+            showScreen("camera");
+            $("btnCapture").textContent = "📸 เริ่มถ่ายภาพ";
+            enumerateCameras().then(() => {
+              if (!state.stream) startCamera(state.currentDeviceId);
+            });
+          });
+        });
+      }
+
+      /* =========================================================
+         CAMERA
+         ========================================================= */
+      async function enumerateCameras() {
+        const sel = $("cameraSelect");
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const cams = devices.filter((d) => d.kind === "videoinput");
+
+          if (!cams.length) {
+            sel.innerHTML = "<option>ไม่พบอุปกรณ์กล้อง</option>";
+            return;
+          }
+
+          sel.innerHTML = cams
+            .map((d, i) => {
+              const label = d.label || `Video Device ${i + 1}`;
+              return `<option value="${d.deviceId}">${label}</option>`;
+            })
+            .join("");
+
+          if (state.currentDeviceId) {
+            const opt = Array.from(sel.options).find(
+              (o) => o.value === state.currentDeviceId,
+            );
+            if (opt) sel.value = state.currentDeviceId;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function startCamera(deviceId) {
+        stopCamera();
+        const video = $("preview");
+        const statusEl = $("previewStatus");
+
+        const constraints = {
+          audio: false,
+          video: deviceId
+            ? {
+                deviceId: { exact: deviceId },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              }
+            : {
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                facingMode: "user",
+              },
+        };
+
+        try {
+          statusEl.textContent = "กำลังเชื่อมต่อ...";
+          statusEl.classList.remove("live");
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          state.stream = stream;
+
+          video.srcObject = stream;
+          video.classList.remove("hidden");
+          await video.play();
+
+          const track = stream.getVideoTracks()[0];
+          state.currentDeviceId = track.getSettings().deviceId;
+
+          statusEl.textContent = "LIVE - กำลังทำงาน";
+          statusEl.classList.add("live");
+          await enumerateCameras();
+        } catch (err) {
+          statusEl.textContent = "ล้มเหลว";
+          statusEl.classList.remove("live");
+          showToast("เปิดกล้องไม่สำเร็จ: " + err.message, "error");
+        }
+      }
+
+      function stopCamera() {
+        if (state.stream) {
+          state.stream.getTracks().forEach((t) => t.stop());
+          state.stream = null;
+        }
+        $("preview").srcObject = null;
+        $("preview").classList.add("hidden");
+        $("previewStatus").textContent = "กล้องปิดอยู่";
+        $("previewStatus").classList.remove("live");
+      }
+
+      /* =========================================================
+         COUNTDOWN BUTTONS
+         ========================================================= */
+      function renderCountdownButtons() {
+        const panel = $("countdownPanel");
+        if (!panel) return;
+
+        const options = [...COUNTDOWN_OPTIONS];
+        if (
+          state.settings.countdown &&
+          !options.includes(state.settings.countdown)
+        ) {
+          options.push(state.settings.countdown);
+          options.sort((a, b) => a - b);
+        }
+
+        panel.innerHTML = options
+          .map(
+            (sec) => `
+          <button class="btn-countdown ${state.selectedCountdown === sec ? "active" : ""}" data-sec="${sec}">
+            ${sec} วิ
+          </button>
+        `,
+          )
+          .join("");
+
+        panel.querySelectorAll(".btn-countdown").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedCountdown = parseInt(btn.dataset.sec, 10);
+            renderCountdownButtons();
+          });
+        });
+      }
+
+      /* =========================================================
+         CAPTURE & SHOOTING
+         ========================================================= */
+      function captureFrame() {
+        const video = $("preview");
+        if (!video.videoWidth) return null;
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        return canvas.toDataURL("image/jpeg", 0.95);
+      }
+
+      async function runCountdown(seconds) {
+        const el = $("countdown");
+        el.classList.add("visible");
+        for (let n = seconds; n > 0; n--) {
+          el.textContent = n;
+          el.style.animation = "none";
+          void el.offsetWidth;
+          el.style.animation = "cdPop .4s ease";
+          await sleep(1000);
+        }
+        el.textContent = "📸";
+        await sleep(200);
+        el.classList.remove("visible");
+      }
+
+      async function shootAll() {
+        if (state.capturing) return;
+        if (!state.stream) {
+          showToast("กรุณาเปิดกล้องก่อน", "warning");
+          return;
+        }
+
+        state.capturing = true;
+        $("btnCapture").disabled = true;
+
+        try {
+          const cTime = state.selectedCountdown || 3;
+
+          if (state.targetSlot !== null) {
+            await runCountdown(cTime);
+            state.photos[state.targetSlot] = { dataUrl: captureFrame() };
+            state.targetSlot = null;
+            $("btnCapture").textContent = "📸 เริ่มถ่ายภาพ";
+            setTimeout(() => showReview(), 400);
+          } else {
+            for (let i = 0; i < state.requiredPhotos; i++) {
+              if (!state.photos[i]) {
+                await runCountdown(cTime);
+                state.photos[i] = { dataUrl: captureFrame() };
+                renderCameraThumbs();
+                await sleep(400);
+              }
+            }
+            setTimeout(() => showReview(), 400);
+          }
+          $("flash").classList.add("fire");
+          setTimeout(() => $("flash").classList.remove("fire"), 400);
+        } catch (e) {
+          showToast(e.message, "error");
+        } finally {
+          state.capturing = false;
+          $("btnCapture").disabled = false;
+        }
+      }
+
+      /* =========================================================
+         RENDER & UI
+         ========================================================= */
+      function renderCameraThumbs() {
+        const box = $("cameraThumbs");
+        const photosToRender = state.photos.slice(0, state.requiredPhotos);
+
+        box.innerHTML = photosToRender
+          .map((p, i) => {
+            if (p)
+              return `<div class="thumb filled"><div class="thumb-label">ภาพที่ ${i + 1}</div><img class="thumb-img" src="${p.dataUrl}"></div>`;
+            return `<div class="thumb"><div class="thumb-label">ภาพที่ ${i + 1}</div><div class="thumb-empty">ว่าง</div></div>`;
+          })
+          .join("");
+      }
+
+      function renderReview() {
+        const box = $("reviewGrid");
+        const photosToRender = state.photos.slice(0, state.requiredPhotos);
+
+        box.innerHTML = photosToRender
+          .map(
+            (p, i) => `
+          <div class="review-card">
+            <img src="${p.dataUrl}">
+            <button class="secondary small block" data-retake="${i}">🔄 ลบและถ่ายใหม่ภาพนี้</button>
+          </div>
+        `,
+          )
+          .join("");
+
+        box.querySelectorAll("[data-retake]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.targetSlot = parseInt(btn.dataset.retake, 10);
+            showScreen("camera");
+            $("btnCapture").textContent =
+              `🔄 ถ่ายใหม่ภาพที่ ${state.targetSlot + 1}`;
+            if (!state.stream) startCamera(state.currentDeviceId);
+          });
+        });
+      }
+
+      function showReview() {
+        const photosToRender = state.photos.slice(0, state.requiredPhotos);
+        if (photosToRender.some((p) => !p)) {
+          showToast(`ต้องมีภาพครบ ${state.requiredPhotos} ภาพ`, "warning");
+          return;
+        }
+        renderReview();
+        showScreen("review");
+      }
+
+      /* =========================================================
+         COMPOSITE (รวมภาพ)
+         ========================================================= */
+      function loadImage(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = src;
+        });
+      }
+
+      function drawCover(ctx, img, dx, dy, dw, dh) {
+        const ia = img.width / img.height;
+        const da = dw / dh;
+        let sx, sy, sw, sh;
+        if (ia > da) {
+          sh = img.height;
+          sw = sh * da;
+          sx = (img.width - sw) / 2;
+          sy = 0;
+        } else {
+          sw = img.width;
+          sh = sw / da;
+          sx = 0;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+      }
+
+      async function confirmSession() {
+        const photosToRender = state.photos.slice(0, state.requiredPhotos);
+        if (photosToRender.some((p) => !p)) {
+          showToast(`ต้องมีภาพครบ ${state.requiredPhotos} ภาพ`, "warning");
+          return;
+        }
+
+        const tpl = state.selectedTemplate;
+        if (tpl.slots.length !== state.requiredPhotos) {
+          showToast(
+            `Template นี้มีจำนวนช่องไม่ตรงกับโหมด (${state.requiredPhotos} ช่อง)`,
+            "error",
+          );
+          return;
+        }
+
+        $("btnConfirm").disabled = true;
+        $("btnConfirm").textContent = "⏳ กำลังประมวลผล...";
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = tpl.canvas.width;
+          canvas.height = tpl.canvas.height;
+          const ctx = canvas.getContext("2d");
+
+          const tplImg = await loadImage(tpl.dataUrl);
+          const photoImgs = await Promise.all(
+            photosToRender.map((p) => loadImage(p.dataUrl)),
+          );
+
+          if (tpl.mode === "behind") {
+            tpl.slots.forEach((slot, i) =>
+              drawCover(ctx, photoImgs[i], slot.x, slot.y, slot.w, slot.h),
+            );
+            ctx.drawImage(tplImg, 0, 0);
+          } else {
+            ctx.drawImage(tplImg, 0, 0);
+            tpl.slots.forEach((slot, i) =>
+              drawCover(ctx, photoImgs[i], slot.x, slot.y, slot.w, slot.h),
+            );
+          }
+
+          state.output = canvas.toDataURL("image/png");
+          $("resultImg").src = state.output;
+          showScreen("result");
+          showToast("สร้างภาพสำเร็จ", "success");
+        } catch (e) {
+          showToast("เกิดข้อผิดพลาด: " + e.message, "error");
+        } finally {
+          $("btnConfirm").disabled = false;
+          $("btnConfirm").textContent = "✅ ยืนยันและสร้างภาพ";
+        }
+      }
+
+      /* =========================================================
+         ADMIN
+         ========================================================= */
+      async function renderAdminTemplates() {
+        await fetchTemplatesFromFirebase();
+        const box = $("adminTemplatesList");
+        if (!state.templates.length) {
+          box.innerHTML =
+            '<p style="color:var(--muted);text-align:center;">ยังไม่มีกรอบภาพ</p>';
+          return;
+        }
+
+        box.innerHTML = state.templates
+          .map(
+            (t) => `
+          <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--panel2);border-radius:12px;margin-bottom:8px;">
+            <img src="${t.dataUrl}" style="width:40px;height:100px;object-fit:contain;background:#000;border-radius:4px;">
+            <div style="flex:1;">
+              <div style="font-weight:700;font-size:15px;">${t.name}</div>
+              <div style="font-size:12px;color:var(--muted);">
+                ประเภท: ${t.type === "badge" ? "เข็มกลัด" : "โฟโต้บูธ"} | 
+                ช่อง: ${t.slots.length} | โหมด: ${t.mode}
+              </div>
+            </div>
+            <button class="danger small" data-del="${t.id}">ลบ</button>
+          </div>
+        `,
+          )
+          .join("");
+
+        box.querySelectorAll("[data-del]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const res = await showConfirm(
+              "ยืนยันการลบ?",
+              "คุณต้องการลบกรอบภาพนี้จาก Firebase ใช่หรือไม่",
+              "warning",
+            );
+            if (res.isConfirmed) {
+              try {
+                const docRef = doc(db, "templates", btn.dataset.del);
+                await deleteDoc(docRef);
+                showToast("ลบกรอบภาพจาก Firebase แล้ว", "success");
+                renderAdminTemplates();
+                renderTemplates();
+              } catch (e) {
+                showToast("ลบไม่สำเร็จ: " + e.message, "error");
+              }
+            }
+          });
+        });
+      }
+
+      async function uploadTemplate() {
+        const name = $("uploadName").value.trim();
+        const file = $("uploadFile").files[0];
+        const type = $("uploadType").value;
+        if (!name) return showToast("กรุณากรอกชื่อกรอบภาพ", "warning");
+        if (!file) return showToast("กรุณาเลือกไฟล์ PNG", "warning");
+
+        try {
+          const slots = JSON.parse($("uploadSlots").value.trim());
+          if (type === "photobooth" && slots.length !== 4)
+            throw new Error("โฟโต้บูธต้องมี 4 ช่อง");
+          if (type === "badge" && slots.length !== 1)
+            throw new Error("เข็มกลัดต้องมี 1 ช่อง");
+
+          $("btnUpload").disabled = true;
+          $("btnUpload").textContent = "⏳ กำลังบีบอัดและอัปโหลด...";
+
+          // ใช้ฟังก์ชันบีบอัดภาพ
+          const optimizedDataUrl = await optimizeImageBase64(file, 900000);
+          const img = await loadImage(optimizedDataUrl);
+
+          try {
+            await addDoc(templatesCollection, {
+              name: name,
+              type: type,
+              dataUrl: optimizedDataUrl,
+              canvas: { width: img.width, height: img.height },
+              slots: slots,
+              mode: $("uploadMode").value,
+              createdAt: new Date().toISOString(),
+            });
+
+            $("uploadFile").value = "";
+            showToast(`อัปโหลดกรอบ "${name}" สำเร็จ`, "success");
+            renderAdminTemplates();
+            renderTemplates();
+          } catch (err) {
+            showToast("อัปโหลดไม่สำเร็จ: " + err.message, "error");
+          } finally {
+            $("btnUpload").disabled = false;
+            $("btnUpload").textContent = "📤 อัปโหลดขึ้น Firebase";
+          }
+        } catch (e) {
+          showToast("รูปแบบ JSON ไม่ถูกต้อง: " + e.message, "error");
+          $("btnUpload").disabled = false;
+          $("btnUpload").textContent = "📤 อัปโหลดขึ้น Firebase";
+        }
+      }
+
+      /* =========================================================
+         INIT & BINDINGS
+         ========================================================= */
+      document.addEventListener("DOMContentLoaded", async () => {
+        loadBackground();
+
+        const s = localStorage.getItem(LS_SETTINGS);
+        if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
+        state.selectedCountdown = state.settings.countdown || 3;
+        renderCountdownButtons();
+
+        $("btnStartBooth").addEventListener("click", async () => {
+          state.appMode = "photobooth";
+          state.requiredPhotos = 4;
+          state.photos = [null, null, null, null];
+          $("templateTitle").textContent = "เลือกรูปแบบกรอบภาพ (โฟโต้บูธ)";
+          showScreen("template");
+          $("templatesList").innerHTML =
+            `<div style="text-align:center;padding:40px;color:var(--muted);">⏳ กำลังโหลดข้อมูลจาก Firebase...</div>`;
+          await renderTemplates();
+        });
+
+        $("btnStartBadge").addEventListener("click", async () => {
+          state.appMode = "badge";
+          state.requiredPhotos = 1;
+          state.photos = [null, null, null, null];
+          $("templateTitle").textContent = "เลือกรูปแบบกรอบภาพ (เข็มกลัด)";
+          showScreen("template");
+          $("templatesList").innerHTML =
+            `<div style="text-align:center;padding:40px;color:var(--muted);">⏳ กำลังโหลดข้อมูลจาก Firebase...</div>`;
+          await renderTemplates();
+        });
+
+        $("btnReset").addEventListener("click", async () => {
+          const res = await showConfirm(
+            "ยืนยันการรีเซ็ต?",
+            "กลับสู่หน้าแรกและล้างข้อมูลรอบนี้?",
+          );
+          if (res.isConfirmed) resetSession();
+        });
+
+        $("btnNewSession").addEventListener("click", async () => {
+          const res = await showConfirm(
+            "เริ่มรอบใหม่?",
+            "คุณต้องการเริ่มต้นถ่ายภาพรอบใหม่หรือไม่?",
+          );
+          if (res.isConfirmed) resetSession();
+        });
+
+        $("btnAdmin").addEventListener("click", () => {
+          $("adminCountdown").value = state.settings.countdown;
+          renderAdminTemplates();
+          $("adminModal").classList.remove("hidden");
+        });
+
+        $("btnCloseAdmin").addEventListener("click", () => {
+          state.settings.countdown =
+            parseInt($("adminCountdown").value, 10) || 3;
+          localStorage.setItem(LS_SETTINGS, JSON.stringify(state.settings));
+          state.selectedCountdown = state.settings.countdown;
+          renderCountdownButtons();
+          $("adminModal").classList.add("hidden");
+        });
+
+        // จัดการอัปโหลดพื้นหลัง (ใช้ระบบบีบอัดภาพเช่นกัน)
+        $("adminBgFile").addEventListener("change", async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          $("adminBgFile").disabled = true;
+          showToast("กำลังประมวลผลภาพพื้นหลัง...", "info");
+
+          try {
+            // บีบอัดภาพพื้นหลังให้ไม่เกิน 500KB
+            const base64 = await optimizeImageBase64(file, 500000);
+            localStorage.setItem(LS_BG_IMAGE, base64);
+            $("bg-layer").style.backgroundImage = `url(${base64})`;
+            showToast("อัปเดตพื้นหลังระบบสำเร็จ", "success");
+          } catch (err) {
+            showToast("เกิดข้อผิดพลาดในการโหลดภาพพื้นหลัง", "error");
+          } finally {
+            e.target.value = "";
+            $("adminBgFile").disabled = false;
+          }
+        });
+
+        $("btnClearBg").addEventListener("click", () => {
+          localStorage.removeItem(LS_BG_IMAGE);
+          $("bg-layer").style.backgroundImage = "none";
+          showToast("ลบพื้นหลังระบบแล้ว", "success");
+        });
+
+        $("uploadType").addEventListener("change", (e) => {
+          if (e.target.value === "badge") {
+            $("uploadSlots").value = `[{"x":100,"y":100,"w":300,"h":300}]`;
+          } else {
+            $("uploadSlots").value =
+              `[\n  {"x":43,"y":200,"w":492,"h":280},\n  {"x":43,"y":520,"w":492,"h":280},\n  {"x":43,"y":840,"w":492,"h":280},\n  {"x":43,"y":1160,"w":492,"h":280}\n]`;
+          }
+        });
+
+        $("btnStartCam").addEventListener("click", () =>
+          startCamera($("cameraSelect").value || null),
+        );
+        $("cameraSelect").addEventListener("change", () => {
+          if (state.stream) startCamera($("cameraSelect").value);
+        });
+        $("btnStopCam").addEventListener("click", stopCamera);
+        $("btnCapture").addEventListener("click", shootAll);
+        $("btnConfirm").addEventListener("click", confirmSession);
+
+        $("btnRetakeAll").addEventListener("click", () => {
+          state.photos = [null, null, null, null];
+          renderCameraThumbs();
+          showScreen("camera");
+          $("btnCapture").textContent = "📸 เริ่มถ่ายภาพ";
+        });
+
+        document.querySelectorAll("[data-go]").forEach((btn) => {
+          btn.addEventListener("click", () => showScreen(btn.dataset.go));
+        });
+
+        $("btnUpload").addEventListener("click", uploadTemplate);
+
+        $("btnClearData").addEventListener("click", async () => {
+          const res = await showConfirm(
+            "ล้างข้อมูลทั้งหมด?",
+            "การตั้งค่าและพื้นหลังทั้งหมดจะหายไป (ข้อมูล Template ใน Firebase ยังอยู่)",
+            "warning",
+          );
+          if (res.isConfirmed) {
+            localStorage.removeItem(LS_SETTINGS);
+            localStorage.removeItem(LS_BG_IMAGE);
+            showToast("ล้างข้อมูลการตั้งค่าสำเร็จ กำลังโหลดใหม่...", "success");
+            setTimeout(() => location.reload(), 1500);
+          }
+        });
+
+        $("btnPrint").addEventListener("click", () => {
+          $("printImage").src = state.output;
+          setTimeout(() => window.print(), 200);
+        });
+
+        $("btnDownload").addEventListener("click", () => {
+          if (!state.output) return;
+          const ts = new Date()
+            .toISOString()
+            .slice(0, 19)
+            .replace(/[:T]/g, "-");
+          const photosToDownload = state.photos.slice(0, state.requiredPhotos);
+
+          photosToDownload.forEach((p, i) => {
+            setTimeout(() => {
+              const a = document.createElement("a");
+              a.href = p.dataUrl;
+              a.download = `Photo_${i + 1}_${ts}.jpg`;
+              a.click();
+            }, i * 200);
+          });
+          setTimeout(
+            () => {
+              const a = document.createElement("a");
+              a.href = state.output;
+              a.download = `AP-ComPlus_${state.appMode}_${ts}.png`;
+              a.click();
+            },
+            photosToDownload.length * 200 + 200,
+          );
+          showToast("กำลังดาวน์โหลดภาพ...", "info");
+        });
+      });
+
+      function resetSession() {
+        stopCamera();
+        state.photos = [null, null, null, null];
+        state.output = null;
+        state.targetSlot = null;
+        state.selectedTemplate = null;
+        state.appMode = "photobooth";
+        state.requiredPhotos = 4;
+        showScreen("start");
+      }
+    </script>
+  </body>
+</html>
