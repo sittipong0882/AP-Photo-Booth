@@ -2059,11 +2059,58 @@
         });
 
         // ── Print handler: A4 Landscape, image 60×210 mm centered ──
-        $("btnPrint").addEventListener("click", () => {
+                // ── Print handler: A4 Landscape, image 60×210 mm centered ──
+        // ใช้ Helper พิมพ์อัตโนมัติก่อน — ถ้าไม่มีค่อย fallback เป็น dialog ปกติ
+        $("btnPrint").addEventListener("click", async () => {
           if (!state.output) {
             showToast("ยังไม่มีภาพให้พิมพ์", "warning");
             return;
           }
+
+          // ── 1) ตรวจสอบ Helper ──
+          let helperAvailable = false;
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 1500);
+            const r = await fetch(`${DRIVE_HELPER_URL}/health`, {
+              signal: ctrl.signal,
+            });
+            clearTimeout(t);
+            const d = await r.json();
+            helperAvailable = d.ok === true;
+          } catch (_) {
+            helperAvailable = false;
+          }
+
+          // ── 2) ถ้า Helper พร้อม → ส่งพิมพ์อัตโนมัติ ──
+          if (helperAvailable) {
+            try {
+              const res = await fetch(`${DRIVE_HELPER_URL}/print`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dataUrl: state.output }),
+              });
+              const data = await res.json();
+              if (data.ok) {
+                showToast("🖨️ ส่งคำสั่งพิมพ์อัตโนมัติแล้ว", "success");
+                return;
+              }
+              throw new Error(data.error || "helper print failed");
+            } catch (e) {
+              showToast(
+                "พิมพ์อัตโนมัติไม่สำเร็จ: " + (e?.message || e),
+                "error",
+              );
+              // ตกไป fallback
+            }
+          } else {
+            showToast(
+              "ไม่พบโปรแกรมช่วยพิมพ์ — กำลังเปิดหน้าต่าง Print ปกติ",
+              "info",
+            );
+          }
+
+          // ── 3) Fallback: เปิด dialog ของเบราว์เซอร์ ──
           const img = $("printImage");
           let fired = false;
           const fire = () => {
