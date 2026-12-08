@@ -653,36 +653,69 @@
         }
       }
 
-      .print-area {
+      /* ─────────────────────────────────────────────
+         PRINT SYSTEM — A4 LANDSCAPE, 60×210 mm
+         ───────────────────────────────────────────── */
+      .print-sheet {
         display: none;
       }
+
       @media print {
+        @page {
+          size: A4 landscape;
+          margin: 0;
+        }
+
+        html,
+        body {
+          margin: 0 !important;
+          padding: 0 !important;
+          height: auto !important;
+          overflow: visible !important;
+          background: #fff !important;
+          display: block !important;
+        }
+
+        /* ซ่อน UI ทั้งหมด */
         body * {
           display: none !important;
-          visibility: hidden;
+          visibility: hidden !important;
         }
-        .print-area,
-        .print-area * {
+
+        /* แสดงเฉพาะ print sheet */
+        .print-sheet,
+        .print-sheet * {
           display: block !important;
           visibility: visible !important;
         }
-        .print-area {
-          display: block !important;
-          position: fixed;
-          top: 0;
-          left: 0;
-          width: 100%;
-        }
-        .print-area img {
-          width: 5cm;
-          height: 15cm;
-          display: block;
-          margin: 0 auto;
-          object-fit: contain;
-        }
-        @page {
-          size: 5cm 15cm;
+
+        .print-sheet {
+          position: relative;
+          width: 297mm;
+          height: 210mm;
+          overflow: hidden;
           margin: 0;
+          padding: 0;
+          background: #fff;
+        }
+
+        .print-area {
+          position: absolute;
+          width: 60mm;
+          height: 210mm;
+          left: 118.5mm; /* (297 - 60) / 2 → กึ่งกลางแนวนอน */
+          top: 0; /* ชิดบน–ล่างเต็มความสูง */
+          overflow: hidden;
+        }
+
+        .print-area img {
+          width: 100%;
+          height: 100%;
+          object-fit: fill; /* เต็มกรอบ 6×21 cm ตามที่กำหนด */
+          display: block;
+          margin: 0;
+          padding: 0;
+          transform: none !important; /* ห้ามหมุน */
         }
       }
 
@@ -851,6 +884,9 @@
             </select>
           </div>
           <div class="camera-buttons">
+            <button id="btnRefreshCams" class="ghost" title="รีเฟรชรายการกล้อง">
+              🔄
+            </button>
             <button id="btnStartCam" class="secondary">▶ เปิดกล้อง</button>
             <button id="btnStopCam" class="danger">⏹ หยุดกล้อง</button>
           </div>
@@ -1019,8 +1055,12 @@
       </div>
     </div>
 
-    <!-- PRINT AREA -->
-    <div id="printArea" class="print-area"><img id="printImage" alt="" /></div>
+    <!-- PRINT AREA (A4 Landscape, 297×210 mm, image centered 60×210 mm) -->
+    <div id="printSheet" class="print-sheet">
+      <div id="printArea" class="print-area">
+        <img id="printImage" alt="" />
+      </div>
+    </div>
     <div id="flash"></div>
 
     <!-- Firebase Modular SDK -->
@@ -1067,11 +1107,52 @@
         currentDeviceId: null,
         capturing: false,
         selectedCountdown: 3,
+        lastBackupHash: null, // === AUTO BACKUP ===
       };
 
       const LS_SETTINGS = "apcomplus_photobooth_settings_v1";
       const LS_BG_IMAGE = "apcomplus_photobooth_bg";
       const COUNTDOWN_OPTIONS = [3, 5, 7, 10];
+      // === AUTO BACKUP: Google Drive (Local Helper) ===
+      const DRIVE_HELPER_URL = "http://127.0.0.1:17800";
+
+      /* ───── AUTO-SAVE ไป Google Drive (Helper ที่เครื่อง) ───── */
+      async function autoSaveToDrive(dataUrl) {
+        try {
+          if (!dataUrl) return;
+          const ts = new Date()
+            .toISOString()
+            .replace(/[-:T]/g, "")
+            .slice(0, 14); // YYYYMMDDHHMMSS
+          const rand = Math.random().toString(36).slice(2, 6);
+          const filename = `AP-ComPlus_${state.appMode}_${ts}_${rand}.png`;
+
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+
+          await fetch(`${DRIVE_HELPER_URL}/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename, dataUrl }),
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          console.log("[AutoSave] บันทึกภาพลง Google Drive สำเร็จ");
+        } catch (e) {
+          // เงียบ — ไม่รบกวนการทำงานหลัก
+          console.warn(
+            "[AutoSave] บันทึก Drive ไม่สำเร็จ (Helper ปิดอยู่หรือโฟลเดอร์ไม่พร้อม):",
+            e?.message || e,
+          );
+        }
+      }
+      /* ──────────────────────────────────────────────────────── */
+
+      /* ---------------------------------------------------------
+         CAMERA MODULE
+         --------------------------------------------------------- */
+      let availableCameras = [];
+      let permissionGranted = false;
 
       /* =========================================================
          SWEETALERT2
@@ -1129,7 +1210,6 @@
         return new Promise((r) => setTimeout(r, ms));
       }
 
-      // ฟังก์ชันใหม่: บีบอัดภาพเป็น Base64 (WebP) เพื่อไม่ให้เกิน 1MB
       async function optimizeImageBase64(file, maxSize = 900000) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1144,10 +1224,8 @@
               const ctx = canvas.getContext("2d");
               ctx.drawImage(img, 0, 0, width, height);
 
-              // ลองแปลงเป็น WebP (รักษาความโปร่งใสและไฟล์เล็กกว่า PNG มาก)
               let dataUrl = canvas.toDataURL("image/webp", 0.85);
 
-              // ถ้ายังใหญ่เกินไป ให้ลดขนาดภาพลงเรื่อยๆ
               let scale = 0.9;
               while (dataUrl.length > maxSize && scale > 0.1) {
                 width = Math.floor(img.width * scale);
@@ -1231,7 +1309,7 @@
           .join("");
 
         box.querySelectorAll("[data-tpl]").forEach((card) => {
-          card.addEventListener("click", () => {
+          card.addEventListener("click", async () => {
             state.selectedTemplate = state.templates.find(
               (t) => t.id === card.dataset.tpl,
             );
@@ -1241,47 +1319,141 @@
             renderCameraThumbs();
             showScreen("camera");
             $("btnCapture").textContent = "📸 เริ่มถ่ายภาพ";
-            enumerateCameras().then(() => {
-              if (!state.stream) startCamera(state.currentDeviceId);
-            });
+
+            await requestPermissionAndEnumerate();
+            if (!state.stream && availableCameras.length > 0) {
+              await startCamera(
+                state.currentDeviceId || availableCameras[0].deviceId,
+              );
+            }
           });
         });
       }
 
       /* =========================================================
-         CAMERA
+         CAMERA MODULE
          ========================================================= */
+
+      function handleCameraError(err) {
+        const name = err?.name || "";
+        let msg = "ไม่สามารถเปิดกล้องได้";
+        switch (name) {
+          case "NotFoundError":
+          case "DevicesNotFoundError":
+            msg = "ไม่พบกล้อง อาจถูกถอดออกหรือยังไม่ได้เชื่อมต่อ";
+            break;
+          case "NotAllowedError":
+          case "PermissionDeniedError":
+            msg =
+              "ไม่ได้รับอนุญาตให้ใช้กล้อง กรุณาอนุญาตในเบราว์เซอร์แล้วกดรีเฟรช";
+            break;
+          case "NotReadableError":
+          case "TrackStartError":
+            msg =
+              "กล้องถูกใช้งานโดยโปรแกรมอื่นอยู่ กรุณาปิดโปรแกรมที่ใช้กล้องก่อน";
+            break;
+          case "OverconstrainedError":
+          case "ConstraintNotSatisfiedError":
+            msg = "ไม่สามารถใช้การตั้งค่ากล้องที่เลือกได้";
+            break;
+          case "AbortError":
+            msg = "การเปิดกล้องถูกยกเลิก";
+            break;
+          case "SecurityError":
+          case "TypeError":
+            msg = "ต้องเปิดเว็บผ่าน HTTPS หรือ localhost เท่านั้น";
+            break;
+          case "NotSupportedError":
+            msg = "เบราว์เซอร์ไม่รองรับการใช้งานกล้อง";
+            break;
+        }
+        showToast(
+          msg + (err?.message ? " (" + err.message + ")" : ""),
+          "error",
+        );
+      }
+
+      async function requestPermissionAndEnumerate() {
+        const sel = $("cameraSelect");
+        if (!navigator.mediaDevices?.enumerateDevices) {
+          sel.innerHTML = "<option>เบราว์เซอร์ไม่รองรับ</option>";
+          showToast("เบราว์เซอร์ไม่รองรับ MediaDevices API", "error");
+          return [];
+        }
+
+        try {
+          let devices = await navigator.mediaDevices.enumerateDevices();
+          let videoInputs = devices.filter((d) => d.kind === "videoinput");
+
+          if (!videoInputs.some((d) => d.label) && !permissionGranted) {
+            try {
+              const s = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false,
+              });
+              s.getTracks().forEach((t) => t.stop());
+              permissionGranted = true;
+              await sleep(150);
+            } catch (err) {
+              handleCameraError(err);
+            }
+          }
+
+          return await enumerateCameras();
+        } catch (err) {
+          handleCameraError(err);
+          return [];
+        }
+      }
+
       async function enumerateCameras() {
         const sel = $("cameraSelect");
+        if (!navigator.mediaDevices?.enumerateDevices) {
+          sel.innerHTML = "<option>เบราว์เซอร์ไม่รองรับ</option>";
+          return [];
+        }
+
         try {
           const devices = await navigator.mediaDevices.enumerateDevices();
           const cams = devices.filter((d) => d.kind === "videoinput");
+          availableCameras = cams;
 
           if (!cams.length) {
             sel.innerHTML = "<option>ไม่พบอุปกรณ์กล้อง</option>";
-            return;
+            return [];
           }
 
+          const prevValue = state.currentDeviceId || sel.value;
           sel.innerHTML = cams
             .map((d, i) => {
-              const label = d.label || `Video Device ${i + 1}`;
+              const label =
+                d.label || `กล้อง ${i + 1} (${d.deviceId.substring(0, 8)}...)`;
               return `<option value="${d.deviceId}">${label}</option>`;
             })
             .join("");
 
-          if (state.currentDeviceId) {
-            const opt = Array.from(sel.options).find(
-              (o) => o.value === state.currentDeviceId,
-            );
-            if (opt) sel.value = state.currentDeviceId;
+          if (prevValue && cams.some((c) => c.deviceId === prevValue)) {
+            sel.value = prevValue;
+          } else {
+            state.currentDeviceId = sel.value;
           }
-        } catch (e) {
-          console.error(e);
+
+          return cams;
+        } catch (err) {
+          console.error("enumerateCameras error:", err);
+          handleCameraError(err);
+          return [];
         }
       }
 
       async function startCamera(deviceId) {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          showToast("เบราว์เซอร์ไม่รองรับ MediaDevices API", "error");
+          return;
+        }
+
         stopCamera();
+
         const video = $("preview");
         const statusEl = $("previewStatus");
 
@@ -1296,42 +1468,75 @@
             : {
                 width: { ideal: 1920 },
                 height: { ideal: 1080 },
-                facingMode: "user",
               },
         };
 
         try {
           statusEl.textContent = "กำลังเชื่อมต่อ...";
           statusEl.classList.remove("live");
+
           const stream = await navigator.mediaDevices.getUserMedia(constraints);
           state.stream = stream;
+          permissionGranted = true;
 
           video.srcObject = stream;
           video.classList.remove("hidden");
           await video.play();
 
           const track = stream.getVideoTracks()[0];
-          state.currentDeviceId = track.getSettings().deviceId;
+          const settings = track.getSettings ? track.getSettings() : {};
+          state.currentDeviceId = settings.deviceId || deviceId || null;
+
+          track.onended = () => {
+            statusEl.textContent = "กล้องถูกตัดการเชื่อมต่อ";
+            statusEl.classList.remove("live");
+            showToast("กล้องถูกถอดออกหรือตัดการเชื่อมต่อ", "warning");
+            state.stream = null;
+            state.currentDeviceId = null;
+            video.srcObject = null;
+            enumerateCameras();
+          };
 
           statusEl.textContent = "LIVE - กำลังทำงาน";
           statusEl.classList.add("live");
+
           await enumerateCameras();
+          if (state.currentDeviceId) {
+            const opt = Array.from($("cameraSelect").options).find(
+              (o) => o.value === state.currentDeviceId,
+            );
+            if (opt) $("cameraSelect").value = state.currentDeviceId;
+          }
         } catch (err) {
+          console.error("startCamera error:", err);
           statusEl.textContent = "ล้มเหลว";
           statusEl.classList.remove("live");
-          showToast("เปิดกล้องไม่สำเร็จ: " + err.message, "error");
+          handleCameraError(err);
         }
       }
 
       function stopCamera() {
         if (state.stream) {
-          state.stream.getTracks().forEach((t) => t.stop());
+          state.stream.getTracks().forEach((t) => {
+            t.onended = null;
+            try {
+              t.stop();
+            } catch (e) {
+              /* ignore */
+            }
+          });
           state.stream = null;
         }
-        $("preview").srcObject = null;
-        $("preview").classList.add("hidden");
-        $("previewStatus").textContent = "กล้องปิดอยู่";
-        $("previewStatus").classList.remove("live");
+        const video = $("preview");
+        if (video) {
+          video.srcObject = null;
+          video.classList.add("hidden");
+        }
+        const statusEl = $("previewStatus");
+        if (statusEl) {
+          statusEl.textContent = "กล้องปิดอยู่";
+          statusEl.classList.remove("live");
+        }
       }
 
       /* =========================================================
@@ -1560,6 +1765,7 @@
           }
 
           state.output = canvas.toDataURL("image/png");
+          autoSaveToDrive(state.output); // ← บันทึกอัตโนมัติลง Google Drive
           $("resultImg").src = state.output;
           showScreen("result");
           showToast("สร้างภาพสำเร็จ", "success");
@@ -1640,7 +1846,6 @@
           $("btnUpload").disabled = true;
           $("btnUpload").textContent = "⏳ กำลังบีบอัดและอัปโหลด...";
 
-          // ใช้ฟังก์ชันบีบอัดภาพ
           const optimizedDataUrl = await optimizeImageBase64(file, 900000);
           const img = await loadImage(optimizedDataUrl);
 
@@ -1683,6 +1888,58 @@
         state.selectedCountdown = state.settings.countdown || 3;
         renderCountdownButtons();
 
+        // ── Camera bindings ──
+        $("btnStartCam").addEventListener("click", () => {
+          if (!availableCameras.length) {
+            showToast("ไม่พบกล้อง กรุณาตรวจสอบการเชื่อมต่อ", "warning");
+            return;
+          }
+          const val = $("cameraSelect").value;
+          const isReal = availableCameras.some((c) => c.deviceId === val);
+          startCamera(isReal ? val : availableCameras[0].deviceId);
+        });
+
+        $("cameraSelect").addEventListener("change", () => {
+          const val = $("cameraSelect").value;
+          const isReal = availableCameras.some((c) => c.deviceId === val);
+          if (!isReal) return;
+          state.currentDeviceId = val;
+          if (state.stream) startCamera(val);
+        });
+
+        $("btnStopCam").addEventListener("click", stopCamera);
+
+        $("btnRefreshCams").addEventListener("click", async () => {
+          showToast("กำลังรีเฟรชรายการกล้อง...", "info");
+          await requestPermissionAndEnumerate();
+          if (availableCameras.length) {
+            showToast(`พบกล้อง ${availableCameras.length} ตัว`, "success");
+          }
+        });
+
+        if (
+          navigator.mediaDevices &&
+          typeof navigator.mediaDevices.addEventListener === "function"
+        ) {
+          navigator.mediaDevices.addEventListener("devicechange", async () => {
+            console.log("[Camera] devicechange detected");
+            const prev = state.currentDeviceId;
+            await enumerateCameras();
+            const stillExists = availableCameras.some(
+              (c) => c.deviceId === prev,
+            );
+            if (prev && !stillExists) {
+              if (state.stream) stopCamera();
+              state.currentDeviceId = availableCameras[0]?.deviceId || null;
+              showToast(
+                "กล้องที่เลือกถูกถอดออก กรุณาเลือกกล้องใหม่",
+                "warning",
+              );
+            }
+          });
+        }
+
+        // ── Existing bindings ──
         $("btnStartBooth").addEventListener("click", async () => {
           state.appMode = "photobooth";
           state.requiredPhotos = 4;
@@ -1736,7 +1993,6 @@
           $("adminModal").classList.add("hidden");
         });
 
-        // จัดการอัปโหลดพื้นหลัง (ใช้ระบบบีบอัดภาพเช่นกัน)
         $("adminBgFile").addEventListener("change", async (e) => {
           const file = e.target.files[0];
           if (!file) return;
@@ -1745,7 +2001,6 @@
           showToast("กำลังประมวลผลภาพพื้นหลัง...", "info");
 
           try {
-            // บีบอัดภาพพื้นหลังให้ไม่เกิน 500KB
             const base64 = await optimizeImageBase64(file, 500000);
             localStorage.setItem(LS_BG_IMAGE, base64);
             $("bg-layer").style.backgroundImage = `url(${base64})`;
@@ -1773,13 +2028,6 @@
           }
         });
 
-        $("btnStartCam").addEventListener("click", () =>
-          startCamera($("cameraSelect").value || null),
-        );
-        $("cameraSelect").addEventListener("change", () => {
-          if (state.stream) startCamera($("cameraSelect").value);
-        });
-        $("btnStopCam").addEventListener("click", stopCamera);
         $("btnCapture").addEventListener("click", shootAll);
         $("btnConfirm").addEventListener("click", confirmSession);
 
@@ -1810,9 +2058,23 @@
           }
         });
 
+        // ── Print handler: A4 Landscape, image 60×210 mm centered ──
         $("btnPrint").addEventListener("click", () => {
-          $("printImage").src = state.output;
-          setTimeout(() => window.print(), 200);
+          if (!state.output) {
+            showToast("ยังไม่มีภาพให้พิมพ์", "warning");
+            return;
+          }
+          const img = $("printImage");
+          let fired = false;
+          const fire = () => {
+            if (fired) return;
+            fired = true;
+            setTimeout(() => window.print(), 200);
+          };
+          img.onload = fire;
+          img.onerror = fire;
+          img.src = state.output;
+          setTimeout(fire, 800);
         });
 
         $("btnDownload").addEventListener("click", () => {
