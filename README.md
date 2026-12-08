@@ -7,11 +7,17 @@
 
 ## 📁 โครงสร้างไฟล์
 AP-ComPlusPhotoBooth/
+
 ├── index.html # เว็บแอปหลัก
+
 ├── drive-helper.js # Helper (บันทึก Drive + สั่งพิมพ์)
+
 ├── start-drive-helper.bat # ดับเบิลคลิกเพื่อเปิด Helper
+
 ├── README.md # ไฟล์นี้
+
 └── img/logo.jpg # โลโก้ (ถ้ามี)
+
 
 
 
