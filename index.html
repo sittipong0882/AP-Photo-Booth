@@ -654,7 +654,8 @@
       }
 
       /* ─────────────────────────────────────────────
-         PRINT SYSTEM — A4 LANDSCAPE, 60×210 mm
+         PRINT SYSTEM — Virtual 89×210 mm page
+         with 60×210 mm image + offset calibration
          ───────────────────────────────────────────── */
       .print-sheet {
         display: none;
@@ -662,7 +663,7 @@
 
       @media print {
         @page {
-          size: A4 landscape;
+          size: 89mm 210mm; /* virtual page = Epson L805 minimum width */
           margin: 0;
         }
 
@@ -691,7 +692,7 @@
 
         .print-sheet {
           position: relative;
-          width: 297mm;
+          width: 89mm;
           height: 210mm;
           overflow: hidden;
           margin: 0;
@@ -703,15 +704,15 @@
           position: absolute;
           width: 60mm;
           height: 210mm;
-          left: 118.5mm; /* (297 - 60) / 2 → กึ่งกลางแนวนอน */
-          top: 0; /* ชิดบน–ล่างเต็มความสูง */
+          left: 0; /* overridden inline by offset */
+          top: 0; /* overridden inline by offset */
           overflow: hidden;
         }
 
         .print-area img {
           width: 100%;
           height: 100%;
-          object-fit: fill; /* เต็มกรอบ 6×21 cm ตามที่กำหนด */
+          object-fit: fill; /* เต็มกรอบ 60×210 mm ตามที่กำหนด */
           display: block;
           margin: 0;
           padding: 0;
@@ -991,6 +992,38 @@
 
         <div class="divider"></div>
 
+        <!-- ─── PRINT CALIBRATION ─── -->
+        <h3 style="font-size: 18px; margin-bottom: 16px">
+          🖨️ ปรับเทียบการพิมพ์ (Print Calibration)
+        </h3>
+        <p
+          style="
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 12px;
+            line-height: 1.5;
+          "
+        >
+          กระดาษจริง 60 × 210 มม. (แนวตั้ง)<br />
+          หน้าพิมพ์เสมือน 89 × 210 มม. (ค่าต่ำสุดของไดรเวอร์ Epson L805)<br />
+          ปรับ Offset X เพื่อเลื่อนภาพซ้าย‑ขวา, Offset Y เพื่อเลื่อนขึ้น‑ลง
+          (หน่วย: มม. ค่าติดลบ = เลื่อนซ้าย/ขึ้น)
+        </p>
+        <div class="form-group">
+          <label>Offset X (mm) — เลื่อนซ้าย/ขวา</label>
+          <input type="number" id="adminPrintOffsetX" step="0.5" value="0" />
+        </div>
+        <div class="form-group">
+          <label>Offset Y (mm) — เลื่อนขึ้น/ลง</label>
+          <input type="number" id="adminPrintOffsetY" step="0.5" value="0" />
+        </div>
+        <p style="font-size: 12px; color: var(--muted); margin-bottom: 16px">
+          💡 คำแนะนำ: พิมพ์ทดสอบ 1 แผ่น → วัดระยะที่ภาพเบี้ยว → ปรับค่าตามจริง →
+          บันทึก → พิมพ์ซ้ำเพื่อยืนยัน
+        </p>
+
+        <div class="divider"></div>
+
         <h3 style="font-size: 18px; margin-bottom: 16px">
           ➕ เพิ่มกรอบภาพใหม่
         </h3>
@@ -1055,7 +1088,7 @@
       </div>
     </div>
 
-    <!-- PRINT AREA (A4 Landscape, 297×210 mm, image centered 60×210 mm) -->
+    <!-- PRINT AREA (Virtual 89×210 mm page, image 60×210 mm) -->
     <div id="printSheet" class="print-sheet">
       <div id="printArea" class="print-area">
         <img id="printImage" alt="" />
@@ -1108,13 +1141,24 @@
         capturing: false,
         selectedCountdown: 3,
         lastBackupHash: null, // === AUTO BACKUP ===
+        // ── NEW: print offset (mm) ──
+        printOffsetX: 0,
+        printOffsetY: 0,
       };
 
       const LS_SETTINGS = "apcomplus_photobooth_settings_v1";
       const LS_BG_IMAGE = "apcomplus_photobooth_bg";
+      const LS_PRINT_OFFSET_X = "apcomplus_print_offset_x";
+      const LS_PRINT_OFFSET_Y = "apcomplus_print_offset_y";
       const COUNTDOWN_OPTIONS = [3, 5, 7, 10];
       // === AUTO BACKUP: Google Drive (Local Helper) ===
       const DRIVE_HELPER_URL = "http://127.0.0.1:17800";
+
+      // ── PRINT GEOMETRY (mm) ──
+      const PRINT_PAPER_W = 89; // virtual page width (driver min)
+      const PRINT_PAPER_H = 210; // virtual page height
+      const PRINT_IMAGE_W = 60; // actual paper width
+      const PRINT_IMAGE_H = 210; // actual paper height
 
       /* ───── AUTO-SAVE ไป Google Drive (Helper ที่เครื่อง) ───── */
       async function autoSaveToDrive(dataUrl) {
@@ -1256,6 +1300,21 @@
         } else {
           $("bg-layer").style.backgroundImage = "none";
         }
+      }
+
+      /* =========================================================
+         PRINT OFFSET MANAGEMENT
+         ========================================================= */
+      function loadPrintOffsets() {
+        const sx = localStorage.getItem(LS_PRINT_OFFSET_X);
+        const sy = localStorage.getItem(LS_PRINT_OFFSET_Y);
+        if (sx !== null) state.printOffsetX = parseFloat(sx) || 0;
+        if (sy !== null) state.printOffsetY = parseFloat(sy) || 0;
+      }
+
+      function savePrintOffsets() {
+        localStorage.setItem(LS_PRINT_OFFSET_X, String(state.printOffsetX));
+        localStorage.setItem(LS_PRINT_OFFSET_Y, String(state.printOffsetY));
       }
 
       /* =========================================================
@@ -1882,6 +1941,7 @@
          ========================================================= */
       document.addEventListener("DOMContentLoaded", async () => {
         loadBackground();
+        loadPrintOffsets(); // ← NEW: load calibration offsets
 
         const s = localStorage.getItem(LS_SETTINGS);
         if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
@@ -1978,19 +2038,30 @@
           if (res.isConfirmed) resetSession();
         });
 
+        // ── Admin open: populate print offsets ──
         $("btnAdmin").addEventListener("click", () => {
           $("adminCountdown").value = state.settings.countdown;
+          $("adminPrintOffsetX").value = state.printOffsetX;
+          $("adminPrintOffsetY").value = state.printOffsetY;
           renderAdminTemplates();
           $("adminModal").classList.remove("hidden");
         });
 
+        // ── Admin close: save countdown + print offsets ──
         $("btnCloseAdmin").addEventListener("click", () => {
           state.settings.countdown =
             parseInt($("adminCountdown").value, 10) || 3;
           localStorage.setItem(LS_SETTINGS, JSON.stringify(state.settings));
           state.selectedCountdown = state.settings.countdown;
+
+          // save print offsets
+          state.printOffsetX = parseFloat($("adminPrintOffsetX").value) || 0;
+          state.printOffsetY = parseFloat($("adminPrintOffsetY").value) || 0;
+          savePrintOffsets();
+
           renderCountdownButtons();
           $("adminModal").classList.add("hidden");
+          showToast("บันทึกการตั้งค่าแล้ว", "success");
         });
 
         $("adminBgFile").addEventListener("change", async (e) => {
@@ -2053,21 +2124,43 @@
           if (res.isConfirmed) {
             localStorage.removeItem(LS_SETTINGS);
             localStorage.removeItem(LS_BG_IMAGE);
+            localStorage.removeItem(LS_PRINT_OFFSET_X);
+            localStorage.removeItem(LS_PRINT_OFFSET_Y);
             showToast("ล้างข้อมูลการตั้งค่าสำเร็จ กำลังโหลดใหม่...", "success");
             setTimeout(() => location.reload(), 1500);
           }
         });
 
-        // ── Print handler: A4 Landscape, image 60×210 mm centered ──
-                // ── Print handler: A4 Landscape, image 60×210 mm centered ──
-        // ใช้ Helper พิมพ์อัตโนมัติก่อน — ถ้าไม่มีค่อย fallback เป็น dialog ปกติ
+        // ─────────────────────────────────────────────
+        // PRINT HANDLER
+        // Virtual page 89×210 mm; image 60×210 mm
+        // ─────────────────────────────────────────────
         $("btnPrint").addEventListener("click", async () => {
           if (!state.output) {
             showToast("ยังไม่มีภาพให้พิมพ์", "warning");
             return;
           }
 
-          // ── 1) ตรวจสอบ Helper ──
+          // Optional sanity check: aspect ratio ≈ 60:210
+          try {
+            const img = new Image();
+            img.src = state.output;
+            await new Promise((res, rej) => {
+              img.onload = res;
+              img.onerror = rej;
+            });
+            const ratio = img.width / img.height;
+            const expected = 60 / 210;
+            if (Math.abs(ratio - expected) > 0.05) {
+              console.warn(
+                `[Print] Aspect ratio ${ratio.toFixed(3)} ≠ ${expected.toFixed(3)} (may stretch)`,
+              );
+            }
+          } catch (_) {
+            /* ignore */
+          }
+
+          // 1) check helper availability
           let helperAvailable = false;
           try {
             const ctrl = new AbortController();
@@ -2082,13 +2175,25 @@
             helperAvailable = false;
           }
 
-          // ── 2) ถ้า Helper พร้อม → ส่งพิมพ์อัตโนมัติ ──
+          // 2) if helper is ready → send print command with geometry
           if (helperAvailable) {
             try {
               const res = await fetch(`${DRIVE_HELPER_URL}/print`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ dataUrl: state.output }),
+                body: JSON.stringify({
+                  dataUrl: state.output,
+                  // virtual page (driver min width)
+                  paperWidth: PRINT_PAPER_W,
+                  paperHeight: PRINT_PAPER_H,
+                  // actual image geometry
+                  imageWidth: PRINT_IMAGE_W,
+                  imageHeight: PRINT_IMAGE_H,
+                  // calibration offset
+                  offsetX: state.printOffsetX,
+                  offsetY: state.printOffsetY,
+                  orientation: "portrait",
+                }),
               });
               const data = await res.json();
               if (data.ok) {
@@ -2101,7 +2206,7 @@
                 "พิมพ์อัตโนมัติไม่สำเร็จ: " + (e?.message || e),
                 "error",
               );
-              // ตกไป fallback
+              // fall through to browser print
             }
           } else {
             showToast(
@@ -2110,17 +2215,22 @@
             );
           }
 
-          // ── 3) Fallback: เปิด dialog ของเบราว์เซอร์ ──
-          const img = $("printImage");
+          // 3) fallback: browser print dialog
+          // Apply offset to .print-area before window.print()
+          const printArea = $("printArea");
+          printArea.style.left = state.printOffsetX + "mm";
+          printArea.style.top = state.printOffsetY + "mm";
+
+          const imgEl = $("printImage");
           let fired = false;
           const fire = () => {
             if (fired) return;
             fired = true;
             setTimeout(() => window.print(), 200);
           };
-          img.onload = fire;
-          img.onerror = fire;
-          img.src = state.output;
+          imgEl.onload = fire;
+          imgEl.onerror = fire;
+          imgEl.src = state.output;
           setTimeout(fire, 800);
         });
 
