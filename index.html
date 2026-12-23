@@ -61,6 +61,7 @@
         display: none !important;
       }
 
+      /* Background Layer */
       #bg-layer {
         position: fixed;
         top: 0;
@@ -77,6 +78,7 @@
         pointer-events: none;
       }
 
+      /* Topbar */
       .topbar {
         flex-shrink: 0;
         z-index: 50;
@@ -105,6 +107,7 @@
         gap: 12px;
       }
 
+      /* Buttons */
       button {
         border: 0;
         border-radius: 12px;
@@ -169,6 +172,7 @@
         width: 100%;
       }
 
+      /* Main Container */
       main {
         flex: 1;
         display: flex;
@@ -181,6 +185,7 @@
         position: relative;
       }
 
+      /* Screens */
       .screen {
         display: none;
         flex-direction: column;
@@ -202,6 +207,7 @@
         }
       }
 
+      /* SCREEN: START */
       .hero {
         display: flex;
         flex-direction: column;
@@ -280,6 +286,7 @@
         color: var(--muted);
       }
 
+      /* SCREEN: TEMPLATE */
       .template-container {
         flex: 1;
         overflow-y: auto;
@@ -321,6 +328,7 @@
         font-size: 16px;
       }
 
+      /* SCREEN: CAMERA */
       .camera-toolbar {
         display: flex;
         gap: 12px;
@@ -467,6 +475,7 @@
         display: flex;
       }
 
+      /* Thumbs */
       .thumbs {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -510,6 +519,7 @@
         border: 2px solid var(--secondary);
       }
 
+      /* SCREEN: REVIEW */
       .scroll-area {
         flex: 1;
         min-height: 0;
@@ -539,6 +549,7 @@
         margin-bottom: 12px;
       }
 
+      /* SCREEN: RESULT */
       .result-wrap {
         flex: 1;
         min-height: 0;
@@ -562,6 +573,7 @@
         object-fit: contain;
       }
 
+      /* Actions */
       .actions {
         flex-shrink: 0;
         display: flex;
@@ -572,6 +584,7 @@
         border-top: 1px solid var(--border);
       }
 
+      /* MODAL / ADMIN */
       .modal {
         position: fixed;
         inset: 0;
@@ -616,6 +629,7 @@
         margin: 20px 0;
       }
 
+      /* FLASH */
       #flash {
         position: fixed;
         inset: 0;
@@ -640,7 +654,9 @@
       }
 
       /* ─────────────────────────────────────────────
-         PRINT SYSTEM — Virtual 89×210 mm page
+         PRINT SYSTEM (แก้ไข: robust + exact sizing)
+         Virtual page: 89 × 210 mm (driver minimum)
+         Actual image: 60 × 210 mm (paper size)
          ───────────────────────────────────────────── */
       .print-sheet {
         display: none;
@@ -648,61 +664,79 @@
 
       @media print {
         @page {
-          size: 89mm 210mm;
-          margin: 0;
+          size: 89mm 210mm portrait;
+          margin: 0 !important;
         }
 
+        /* Force exact colors */
+        html,
+        body {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+          color-adjust: exact !important;
+        }
+
+        /* Reset and lock body to virtual page */
         html,
         body {
           margin: 0 !important;
           padding: 0 !important;
-          height: auto !important;
-          overflow: visible !important;
+          width: 89mm !important;
+          height: 210mm !important;
+          max-height: 210mm !important;
+          overflow: hidden !important;
           background: #fff !important;
-          display: block !important;
         }
 
-        body * {
+        /* Hide all body children except printSheet */
+        body > *:not(#printSheet) {
           display: none !important;
           visibility: hidden !important;
         }
 
-        .print-sheet,
-        .print-sheet * {
+        /* Show and lock print sheet */
+        #printSheet {
           display: block !important;
           visibility: visible !important;
+          position: relative !important;
+          width: 89mm !important;
+          height: 210mm !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          overflow: hidden !important;
+          background: #fff !important;
+          page-break-inside: avoid !important;
+          page-break-after: avoid !important;
+          page-break-before: avoid !important;
         }
 
-        .print-sheet {
-          position: relative;
-          width: 89mm;
-          height: 210mm;
-          overflow: hidden;
-          margin: 0;
-          padding: 0;
-          background: #fff;
+        /* Actual image area: 60×210 mm */
+        #printArea {
+          display: block !important;
+          visibility: visible !important;
+          position: absolute !important;
+          width: 60mm !important;
+          height: 210mm !important;
+          overflow: hidden !important;
         }
 
-        .print-area {
-          position: absolute;
-          width: 60mm;
-          height: 210mm;
-          left: 0;
-          top: 0;
-          overflow: hidden;
-        }
-
-        .print-area img {
-          width: 100%;
-          height: 100%;
-          object-fit: fill;
-          display: block;
-          margin: 0;
-          padding: 0;
+        /* Image fills its area exactly, no transform */
+        #printImage {
+          display: block !important;
+          visibility: visible !important;
+          width: 60mm !important;
+          height: 210mm !important;
+          max-width: none !important;
+          max-height: none !important;
+          object-fit: fill !important;
           transform: none !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
         }
       }
 
+      /* RESPONSIVE */
       @media (max-width: 1024px) {
         .review-grid {
           grid-template-columns: repeat(2, 1fr);
@@ -818,6 +852,7 @@
     </header>
 
     <main>
+      <!-- SCREEN: START -->
       <section id="screen-start" class="screen active">
         <div class="hero">
           <img
@@ -846,6 +881,7 @@
         </div>
       </section>
 
+      <!-- SCREEN: TEMPLATE -->
       <section id="screen-template" class="screen">
         <h2 id="templateTitle">เลือกรูปแบบกรอบภาพ</h2>
         <div class="template-container">
@@ -856,6 +892,7 @@
         </div>
       </section>
 
+      <!-- SCREEN: CAMERA -->
       <section id="screen-camera" class="screen">
         <div class="camera-toolbar">
           <div class="camera-control-group">
@@ -897,6 +934,7 @@
         </div>
       </section>
 
+      <!-- SCREEN: REVIEW -->
       <section id="screen-review" class="screen">
         <h2>🔍 ตรวจสอบความเรียบร้อย</h2>
         <div class="scroll-area">
@@ -912,6 +950,7 @@
         </div>
       </section>
 
+      <!-- SCREEN: RESULT -->
       <section id="screen-result" class="screen">
         <h2 style="text-align: center">ภาพสำเร็จรูป</h2>
         <div class="result-wrap">
@@ -931,6 +970,7 @@
       </section>
     </main>
 
+    <!-- ADMIN MODAL -->
     <div id="adminModal" class="modal hidden">
       <div class="modal-content">
         <div class="modal-header">
@@ -945,6 +985,7 @@
 
         <div class="divider"></div>
 
+        <!-- ตั้งค่าพื้นหลังระบบ -->
         <h3 style="font-size: 18px; margin-bottom: 16px">
           🖼️ ตั้งค่าพื้นหลังระบบ
         </h3>
@@ -967,6 +1008,7 @@
 
         <div class="divider"></div>
 
+        <!-- ─── PRINT CALIBRATION ─── -->
         <h3 style="font-size: 18px; margin-bottom: 16px">
           🖨️ ปรับเทียบการพิมพ์ (Print Calibration)
         </h3>
@@ -980,9 +1022,8 @@
         >
           กระดาษจริง 60 × 210 มม. (แนวตั้ง)<br />
           หน้าพิมพ์เสมือน 89 × 210 มม. (ค่าต่ำสุดของไดรเวอร์ Epson L805)<br />
-          Offset = 0 หมายถึงภาพอยู่ <b>กึ่งกลาง</b> หน้า<br />
-          ปรับ Offset X เพื่อเลื่อนซ้าย‑ขวา, Offset Y เพื่อเลื่อนขึ้น‑ลง (หน่วย:
-          มม. ค่าติดลบ = เลื่อนซ้าย/ขึ้น)
+          ปรับ Offset X เพื่อเลื่อนภาพซ้าย‑ขวา, Offset Y เพื่อเลื่อนขึ้น‑ลง
+          (หน่วย: มม. ค่าติดลบ = เลื่อนซ้าย/ขึ้น)
         </p>
         <div class="form-group">
           <label>Offset X (mm) — เลื่อนซ้าย/ขวา</label>
@@ -996,6 +1037,13 @@
           💡 คำแนะนำ: พิมพ์ทดสอบ 1 แผ่น → วัดระยะที่ภาพเบี้ยว → ปรับค่าตามจริง →
           บันทึก → พิมพ์ซ้ำเพื่อยืนยัน
         </p>
+        <button
+          id="btnTestPrint"
+          class="secondary block"
+          style="margin-bottom: 16px"
+        >
+          🧪 พิมพ์ทดสอบ (Test Pattern 60×210)
+        </button>
 
         <div class="divider"></div>
 
@@ -1063,6 +1111,7 @@
       </div>
     </div>
 
+    <!-- PRINT AREA (Virtual 89×210 mm page, image 60×210 mm) -->
     <div id="printSheet" class="print-sheet">
       <div id="printArea" class="print-area">
         <img id="printImage" alt="" />
@@ -1070,6 +1119,7 @@
     </div>
     <div id="flash"></div>
 
+    <!-- Firebase Modular SDK -->
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
       import {
@@ -1097,6 +1147,9 @@
 
       ("use strict");
 
+      /* =========================================================
+         STATE & CONFIG
+         ========================================================= */
       const state = {
         appMode: "photobooth",
         requiredPhotos: 4,
@@ -1122,11 +1175,14 @@
       const COUNTDOWN_OPTIONS = [3, 5, 7, 10];
       const DRIVE_HELPER_URL = "http://127.0.0.1:17800";
 
-      const PRINT_PAPER_W = 89;
-      const PRINT_PAPER_H = 210;
-      const PRINT_IMAGE_W = 60;
-      const PRINT_IMAGE_H = 210;
+      // ── PRINT GEOMETRY (mm) ──
+      const PRINT_PAPER_W = 89; // virtual page width (Epson L805 min)
+      const PRINT_PAPER_H = 210; // virtual page height
+      const PRINT_IMAGE_W = 60; // actual paper width
+      const PRINT_IMAGE_H = 210; // actual paper height
+      const EXPECTED_RATIO = PRINT_IMAGE_W / PRINT_IMAGE_H; // 0.2857
 
+      /* ───── AUTO-SAVE ไป Google Drive ───── */
       async function autoSaveToDrive(dataUrl) {
         try {
           if (!dataUrl) return;
@@ -1149,16 +1205,19 @@
           clearTimeout(timer);
           console.log("[AutoSave] บันทึกภาพลง Google Drive สำเร็จ");
         } catch (e) {
-          console.warn(
-            "[AutoSave] บันทึก Drive ไม่สำเร็จ (Helper ปิดอยู่หรือโฟลเดอร์ไม่พร้อม):",
-            e?.message || e,
-          );
+          console.warn("[AutoSave] บันทึก Drive ไม่สำเร็จ:", e?.message || e);
         }
       }
 
+      /* ---------------------------------------------------------
+         CAMERA MODULE
+         --------------------------------------------------------- */
       let availableCameras = [];
       let permissionGranted = false;
 
+      /* =========================================================
+         SWEETALERT2
+         ========================================================= */
       const Toast = Swal.mixin({
         toast: true,
         position: "top-end",
@@ -1195,6 +1254,9 @@
         });
       }
 
+      /* =========================================================
+         HELPERS
+         ========================================================= */
       const $ = (id) => document.getElementById(id);
 
       function showScreen(name) {
@@ -1245,6 +1307,9 @@
         });
       }
 
+      /* =========================================================
+         BACKGROUND MANAGEMENT
+         ========================================================= */
       function loadBackground() {
         const savedBg = localStorage.getItem(LS_BG_IMAGE);
         if (savedBg) {
@@ -1254,6 +1319,9 @@
         }
       }
 
+      /* =========================================================
+         PRINT OFFSET MANAGEMENT
+         ========================================================= */
       function loadPrintOffsets() {
         const sx = localStorage.getItem(LS_PRINT_OFFSET_X);
         const sy = localStorage.getItem(LS_PRINT_OFFSET_Y);
@@ -1266,6 +1334,20 @@
         localStorage.setItem(LS_PRINT_OFFSET_Y, String(state.printOffsetY));
       }
 
+      /**
+       * Apply offset to printArea (must be called before print)
+       */
+      function applyPrintOffsets() {
+        const printArea = $("printArea");
+        if (printArea) {
+          printArea.style.left = state.printOffsetX + "mm";
+          printArea.style.top = state.printOffsetY + "mm";
+        }
+      }
+
+      /* =========================================================
+         FIREBASE TEMPLATE MANAGEMENT
+         ========================================================= */
       async function fetchTemplatesFromFirebase() {
         try {
           const querySnapshot = await getDocs(templatesCollection);
@@ -1334,6 +1416,10 @@
           });
         });
       }
+
+      /* =========================================================
+         CAMERA MODULE
+         ========================================================= */
 
       function handleCameraError(err) {
         const name = err?.name || "";
@@ -1522,7 +1608,9 @@
             t.onended = null;
             try {
               t.stop();
-            } catch (e) {}
+            } catch (e) {
+              /* ignore */
+            }
           });
           state.stream = null;
         }
@@ -1538,6 +1626,9 @@
         }
       }
 
+      /* =========================================================
+         COUNTDOWN BUTTONS
+         ========================================================= */
       function renderCountdownButtons() {
         const panel = $("countdownPanel");
         if (!panel) return;
@@ -1569,6 +1660,9 @@
         });
       }
 
+      /* =========================================================
+         CAPTURE & SHOOTING
+         ========================================================= */
       function captureFrame() {
         const video = $("preview");
         if (!video.videoWidth) return null;
@@ -1634,6 +1728,9 @@
         }
       }
 
+      /* =========================================================
+         RENDER & UI
+         ========================================================= */
       function renderCameraThumbs() {
         const box = $("cameraThumbs");
         const photosToRender = state.photos.slice(0, state.requiredPhotos);
@@ -1683,6 +1780,9 @@
         showScreen("review");
       }
 
+      /* =========================================================
+         COMPOSITE (รวมภาพ)
+         ========================================================= */
       function loadImage(src) {
         return new Promise((resolve, reject) => {
           const img = new Image();
@@ -1764,6 +1864,9 @@
         }
       }
 
+      /* =========================================================
+         ADMIN
+         ========================================================= */
       async function renderAdminTemplates() {
         await fetchTemplatesFromFirebase();
         const box = $("adminTemplatesList");
@@ -1861,15 +1964,232 @@
         }
       }
 
+      /* =========================================================
+         TEST PATTERN (60×210 calibration)
+         ========================================================= */
+      function generateTestPattern() {
+        const W = 600;
+        const H = 2100;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+
+        // White background
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+
+        // Border
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, W - 8, H - 8);
+
+        // Center line (horizontal) — tells if portrait is rotated 90°
+        ctx.strokeStyle = "#ff0000";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, H / 2);
+        ctx.lineTo(W, H / 2);
+        ctx.stroke();
+
+        // Top marker
+        ctx.fillStyle = "#000000";
+        ctx.font = "bold 60px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("TOP", W / 2, 120);
+
+        // Bottom marker
+        ctx.fillText("BOTTOM", W / 2, H - 60);
+
+        // Left/Right markers
+        ctx.save();
+        ctx.translate(W / 2, H / 4);
+        ctx.fillStyle = "#2563eb";
+        ctx.font = "bold 48px sans-serif";
+        ctx.fillText("LEFT →  →  →", 0, 0);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(W / 2, (H * 3) / 4);
+        ctx.fillStyle = "#2563eb";
+        ctx.font = "bold 48px sans-serif";
+        ctx.fillText("RIGHT", 0, 0);
+        ctx.restore();
+
+        // Size labels
+        ctx.fillStyle = "#10b981";
+        ctx.font = "bold 44px sans-serif";
+        ctx.fillText("60 × 210 mm", W / 2, H / 2 - 20);
+        ctx.fillStyle = "#000000";
+        ctx.font = "28px sans-serif";
+        ctx.fillText("AP-ComPlus Print Test", W / 2, H / 2 + 40);
+
+        // Corner squares for alignment check
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(10, 10, 80, 80); // top-left
+        ctx.fillRect(W - 90, 10, 80, 80); // top-right
+        ctx.fillRect(10, H - 90, 80, 80); // bottom-left
+        ctx.fillRect(W - 90, H - 90, 80, 80); // bottom-right
+
+        return canvas.toDataURL("image/png");
+      }
+
+      async function runTestPrint() {
+        const testImg = generateTestPattern();
+        state.output = testImg;
+        $("resultImg").src = testImg;
+
+        // Trigger the same print flow
+        $("btnPrint").click();
+      }
+
+      /* =========================================================
+         PRINT HANDLER (robust)
+         ========================================================= */
+      async function handlePrint() {
+        if (!state.output) {
+          showToast("ยังไม่มีภาพให้พิมพ์", "warning");
+          return;
+        }
+
+        // ── 1) Validate aspect ratio ──
+        let imgDims = null;
+        try {
+          const img = new Image();
+          img.src = state.output;
+          await new Promise((res, rej) => {
+            img.onload = res;
+            img.onerror = rej;
+          });
+          imgDims = { w: img.width, h: img.height };
+          const ratio = img.width / img.height;
+          if (Math.abs(ratio - EXPECTED_RATIO) > 0.05) {
+            const res = await Swal.fire({
+              title: "อัตราส่วนภาพไม่ตรงกับกระดาษ",
+              html: `<div style="text-align:left;font-size:14px;line-height:1.7;">
+                <b>ภาพ:</b> ${img.width} × ${img.height} px<br>
+                <b>Ratio:</b> ${ratio.toFixed(3)}<br>
+                <b>คาดหวัง:</b> 60:210 = ${EXPECTED_RATIO.toFixed(3)}<br><br>
+                ⚠️ ภาพอาจถูกยืดหรือบีบเมื่อพิมพ์<br>
+                <small>แนะนำ: ใช้ Template ขนาด 60:210</small>
+              </div>`,
+              icon: "warning",
+              showCancelButton: true,
+              confirmButtonText: "พิมพ์ต่อ",
+              cancelButtonText: "ยกเลิก",
+              confirmButtonColor: "#2563eb",
+              cancelButtonColor: "#ef4444",
+              background: "#1e293b",
+              color: "#f8fafc",
+            });
+            if (!res.isConfirmed) return;
+          }
+        } catch (_) {}
+
+        // ── 2) Check Local Helper availability ──
+        let helperAvailable = false;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 1500);
+          const r = await fetch(`${DRIVE_HELPER_URL}/health`, {
+            signal: ctrl.signal,
+          });
+          clearTimeout(t);
+          const d = await r.json();
+          helperAvailable = d.ok === true;
+        } catch (_) {
+          helperAvailable = false;
+        }
+
+        // ── 3) Try Local Helper (best accuracy) ──
+        if (helperAvailable && false) {
+          try {
+            const res = await fetch(`${DRIVE_HELPER_URL}/print`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                dataUrl: state.output,
+                // Virtual page (driver min width)
+                paperWidth: PRINT_PAPER_W,
+                paperHeight: PRINT_PAPER_H,
+                // Actual image geometry
+                imageWidth: PRINT_IMAGE_W,
+                imageHeight: PRINT_IMAGE_H,
+                // Calibration offset
+                offsetX: state.printOffsetX,
+                offsetY: state.printOffsetY,
+                orientation: "portrait",
+              }),
+            });
+            const data = await res.json();
+            if (data.ok) {
+              showToast("🖨️ ส่งคำสั่งพิมพ์อัตโนมัติแล้ว", "success");
+              return;
+            }
+            throw new Error(data.error || "helper print failed");
+          } catch (e) {
+            console.warn("[Print] helper failed:", e);
+            showToast("พิมพ์อัตโนมัติไม่สำเร็จ — ใช้ Print ปกติแทน", "warning");
+            // fall through
+          }
+        }
+
+        // ── 4) Browser fallback — show clear instructions ──
+        const instr = await Swal.fire({
+          title: "ตั้งค่าก่อนพิมพ์",
+          html: `<div style="text-align:left;font-size:14px;line-height:1.8;">
+            <b>ในหน้าต่าง Print ที่จะเปิดขึ้น:</b><br>
+            ✓ <b>Paper Size</b> = 89 × 210 mm (User Defined)<br>
+            ✓ <b>Scale</b> = 100% หรือ <b>Actual Size</b><br>
+            &nbsp;&nbsp;&nbsp;❌ ห้ามใช้ "Fit to page"<br>
+            ✓ <b>Margins</b> = None (ไม่มีระยะขอบ)<br>
+            ✓ <b>Orientation</b> = Portrait<br>
+            ✓ <b>Headers &amp; Footers</b> = ปิด<br>
+            ✓ <b>Background graphics</b> = เปิด<br>
+            <br>
+            <small style="color:#94a3b8;">
+              💡 แนะนำ: ใช้ Local Print Helper เพื่อควบคุมการพิมพ์อัตโนมัติ
+            </small>
+          </div>`,
+          icon: "info",
+          confirmButtonText: "เข้าใจแล้ว เปิดหน้าต่างพิมพ์",
+          confirmButtonColor: "#2563eb",
+          background: "#1e293b",
+          color: "#f8fafc",
+        });
+
+        if (!instr.isConfirmed) return;
+
+        // Apply offsets to print area
+        applyPrintOffsets();
+
+        const imgEl = $("printImage");
+        let fired = false;
+        const fire = () => {
+          if (fired) return;
+          fired = true;
+          setTimeout(() => window.print(), 300);
+        };
+        imgEl.onload = fire;
+        imgEl.onerror = fire;
+        imgEl.src = state.output;
+        setTimeout(fire, 1500);
+      }
+
+      /* =========================================================
+         INIT & BINDINGS
+         ========================================================= */
       document.addEventListener("DOMContentLoaded", async () => {
         loadBackground();
         loadPrintOffsets();
+        applyPrintOffsets(); // apply offsets on load
 
         const s = localStorage.getItem(LS_SETTINGS);
         if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
         state.selectedCountdown = state.settings.countdown || 3;
         renderCountdownButtons();
 
+        // ── Camera bindings ──
         $("btnStartCam").addEventListener("click", () => {
           if (!availableCameras.length) {
             showToast("ไม่พบกล้อง กรุณาตรวจสอบการเชื่อมต่อ", "warning");
@@ -1920,6 +2240,7 @@
           });
         }
 
+        // ── Mode selection ──
         $("btnStartBooth").addEventListener("click", async () => {
           state.appMode = "photobooth";
           state.requiredPhotos = 4;
@@ -1958,6 +2279,7 @@
           if (res.isConfirmed) resetSession();
         });
 
+        // ── Admin open ──
         $("btnAdmin").addEventListener("click", () => {
           $("adminCountdown").value = state.settings.countdown;
           $("adminPrintOffsetX").value = state.printOffsetX;
@@ -1966,6 +2288,7 @@
           $("adminModal").classList.remove("hidden");
         });
 
+        // ── Admin close ──
         $("btnCloseAdmin").addEventListener("click", () => {
           state.settings.countdown =
             parseInt($("adminCountdown").value, 10) || 3;
@@ -1975,10 +2298,22 @@
           state.printOffsetX = parseFloat($("adminPrintOffsetX").value) || 0;
           state.printOffsetY = parseFloat($("adminPrintOffsetY").value) || 0;
           savePrintOffsets();
+          applyPrintOffsets(); // apply immediately
 
           renderCountdownButtons();
           $("adminModal").classList.add("hidden");
           showToast("บันทึกการตั้งค่าแล้ว", "success");
+        });
+
+        // ── Test print ──
+        $("btnTestPrint").addEventListener("click", async () => {
+          state.printOffsetX = parseFloat($("adminPrintOffsetX").value) || 0;
+          state.printOffsetY = parseFloat($("adminPrintOffsetY").value) || 0;
+          savePrintOffsets();
+          applyPrintOffsets();
+
+          $("adminModal").classList.add("hidden");
+          await runTestPrint();
         });
 
         $("adminBgFile").addEventListener("change", async (e) => {
@@ -2048,106 +2383,10 @@
           }
         });
 
-        // ─────────────────────────────────────────────
-        // PRINT HANDLER
-        // ─────────────────────────────────────────────
-        $("btnPrint").addEventListener("click", async () => {
-          if (!state.output) {
-            showToast("ยังไม่มีภาพให้พิมพ์", "warning");
-            return;
-          }
+        // ── Print button ──
+        $("btnPrint").addEventListener("click", handlePrint);
 
-          try {
-            const img = new Image();
-            img.src = state.output;
-            await new Promise((res, rej) => {
-              img.onload = res;
-              img.onerror = rej;
-            });
-            const ratio = img.width / img.height;
-            const expected = 60 / 210;
-            if (Math.abs(ratio - expected) > 0.05) {
-              console.warn(
-                `[Print] Aspect ratio ${ratio.toFixed(3)} ≠ ${expected.toFixed(3)} (may stretch)`,
-              );
-            }
-          } catch (_) {}
-
-          let helperAvailable = false;
-          try {
-            const ctrl = new AbortController();
-            const t = setTimeout(() => ctrl.abort(), 1500);
-            const r = await fetch(`${DRIVE_HELPER_URL}/health`, {
-              signal: ctrl.signal,
-            });
-            clearTimeout(t);
-            const d = await r.json();
-            helperAvailable = d.ok === true;
-          } catch (_) {
-            helperAvailable = false;
-          }
-
-          if (helperAvailable && false) {
-            try {
-              const res = await fetch(`${DRIVE_HELPER_URL}/print`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  dataUrl: state.output,
-                  paperWidth: PRINT_PAPER_W,
-                  paperHeight: PRINT_PAPER_H,
-                  imageWidth: PRINT_IMAGE_W,
-                  imageHeight: PRINT_IMAGE_H,
-                  offsetX: state.printOffsetX,
-                  offsetY: state.printOffsetY,
-                  orientation: "portrait",
-                }),
-              });
-              const data = await res.json();
-              if (data.ok) {
-                showToast("🖨️ ส่งคำสั่งพิมพ์อัตโนมัติแล้ว", "success");
-                return;
-              }
-              throw new Error(data.error || "helper print failed");
-            } catch (e) {
-              showToast(
-                "พิมพ์อัตโนมัติไม่สำเร็จ: " + (e?.message || e),
-                "error",
-              );
-            }
-          } else {
-            showToast(
-              "ไม่พบโปรแกรมช่วยพิมพ์ — กำลังเปิดหน้าต่าง Print ปกติ",
-              "info",
-            );
-          }
-
-          // ── fallback: browser print dialog ──
-          // ★ FIX: use centered position + offset (consistent with helper)
-          const printArea = $("printArea");
-          const centeredX = (PRINT_PAPER_W - PRINT_IMAGE_W) / 2; // 14.5 mm
-          const centeredY = (PRINT_PAPER_H - PRINT_IMAGE_H) / 2; // 0 mm
-          const finalX = centeredX + state.printOffsetX;
-          const finalY = centeredY + state.printOffsetY;
-          console.log(
-            `[Print Fallback] centered=(${centeredX},${centeredY})mm offset=(${state.printOffsetX},${state.printOffsetY})mm → pos=(${finalX},${finalY})mm`,
-          );
-          printArea.style.left = finalX + "mm";
-          printArea.style.top = finalY + "mm";
-
-          const imgEl = $("printImage");
-          let fired = false;
-          const fire = () => {
-            if (fired) return;
-            fired = true;
-            setTimeout(() => window.print(), 200);
-          };
-          imgEl.onload = fire;
-          imgEl.onerror = fire;
-          imgEl.src = state.output;
-          setTimeout(fire, 800);
-        });
-
+        // ── Download ──
         $("btnDownload").addEventListener("click", () => {
           if (!state.output) return;
           const ts = new Date()
