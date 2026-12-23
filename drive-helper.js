@@ -9,11 +9,7 @@ const { exec } = require("child_process");
 const PORT     = 17800;
 const SAVE_DIR = "G:\\My Drive\\APComPlusPhotoBooth";
 
-// ─────────────────────────────────────────────────────────────
-// Print config — เว้นว่าง = ใช้เครื่องพิมพ์ Default ของ Windows
-// ตั้งชื่อได้ เช่น "Brother DCP-T530DW Printer"
-// หรือใช้ env var: set APCOMPLUS_PRINTER=Brother DCP-T530DW Printer
-// ─────────────────────────────────────────────────────────────
+// Print config — empty = use Windows default printer
 const PRINT_PRINTER_NAME = process.env.APCOMPLUS_PRINTER || "";
 
 // ─────────────────────────────────────────────────────────────
@@ -44,13 +40,42 @@ function uniquePath(name) {
 
 // ─────────────────────────────────────────────────────────────
 // PowerShell print script builder
-// 6 x 21 cm, centered, contain (preserve aspect ratio), A4 landscape
+//
+// ★★★ FIXES vs. original version ★★★
+//  1. PrintController = StandardPrintController → Print() blocks
+//     (fixes the root cause of blank paper: PowerShell scriptblock
+//      cannot run on the PrintControllerWithStatusDialog background
+//      thread; also fixes $img.Dispose() being called too early)
+//  2. offsetX / offsetY from client calibration are now APPLIED
+//  3. paper/image geometry comes from client (not hard-coded)
+//  4. Verifies PrintPage callback actually fired before "PRINT_OK"
+//  5. Never force A4 — match printer's actual paper by dimension
+//  6. Never set Landscape blindly — respects client orientation
 // ─────────────────────────────────────────────────────────────
-function buildPrintScript(imagePath) {
+function buildPrintScript(imagePath, opts = {}) {
+  const {
+    paperWidth  = 89,   // mm — virtual page (driver minimum width)
+    paperHeight = 210,  // mm
+    imageWidth  = 60,   // mm — actual image area
+    imageHeight = 210,  // mm
+    offsetX     = 0,    // mm  (+ = move right)
+    offsetY     = 0,    // mm  (+ = move down)
+    orientation = "portrait",
+  } = opts;
+
+  const landscape = orientation === "landscape";
+  const MM = 25.4;
+
   const safeImagePath = imagePath.replace(/'/g, "''");
   const printerLine = PRINT_PRINTER_NAME
     ? `$doc.PrinterSettings.PrinterName = '${PRINT_PRINTER_NAME.replace(/'/g, "''")}'`
     : "";
+
+  // mm → 1/100 inch (Graphics unit)
+  const slotW = Math.round(imageWidth  / MM * 100);
+  const slotH = Math.round(imageHeight / MM * 100);
+  const offX  = Math.round(offsetX / MM * 100);
+  const offY  = Math.round(offsetY / MM * 100);
 
   return `
 $ErrorActionPreference = 'Stop'
@@ -61,30 +86,59 @@ $img = [System.Drawing.Image]::FromFile($imgPath)
 
 $doc = New-Object System.Drawing.Printing.PrintDocument
 ${printerLine}
-$doc.DefaultPageSettings.Landscape = $true
+$doc.DefaultPageSettings.Landscape = ${landscape ? "$true" : "$false"}
 $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0,0,0,0)
 
-# Force A4 if driver exposes it
-$paperA4 = $doc.PrinterSettings.PaperSizes | Where-Object { $_.Kind -eq [System.Drawing.Printing.PaperKind]::A4 } | Select-Object -First 1
-if ($paperA4) { $doc.DefaultPageSettings.PaperSize = $paperA4 }
+# ★ FIX #1: synchronous Print() — callback runs on this thread
+$doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
 
-Write-Output ("Using printer: " + $doc.PrinterSettings.PrinterName)
+# ★ FIX #5: match paper size by dimension (don't blindly force A4)
+$needWmm = ${paperWidth}
+$needHmm = ${paperHeight}
+if (${landscape ? "$true" : "$false"}) { $tmp = $needWmm; $needWmm = $needHmm; $needHmm = $tmp }
+
+$cur = $doc.DefaultPageSettings.PaperSize
+$curWmm = ($cur.Width  / 100.0) * 25.4
+$curHmm = ($cur.Height / 100.0) * 25.4
+$alreadyMatches = ([math]::Abs($curWmm - $needWmm) -lt 3) -and ([math]::Abs($curHmm - $needHmm) -lt 3)
+
+if (-not $alreadyMatches) {
+  $candidate = $doc.PrinterSettings.PaperSizes | Where-Object {
+    ([math]::Abs((($_.Width  / 100.0) * 25.4) - $needWmm) -lt 3) -and
+    ([math]::Abs((($_.Height / 100.0) * 25.4) - $needHmm) -lt 3)
+  } | Select-Object -First 1
+
+  if ($candidate) {
+    $doc.DefaultPageSettings.PaperSize = $candidate
+    Write-Output ("Paper matched: " + $candidate.PaperName)
+  } else {
+    Write-Output ("Paper: using driver default (wanted " + $needWmm + "x" + $needHmm + "mm)")
+  }
+} else {
+  Write-Output ("Paper: already matches (" + [math]::Round($curWmm,1) + "x" + [math]::Round($curHmm,1) + "mm)")
+}
+
+Write-Output ("Printer: " + $doc.PrinterSettings.PrinterName)
+
+$global:__printCalled = $false
 
 $doc.add_PrintPage({
     param($sender, $e)
+    $global:__printCalled = $true
 
     $pageW = $e.PageBounds.Width
     $pageH = $e.PageBounds.Height
 
-    # 6 cm x 21 cm in 1/100 inch
-    $slotW = [int](6.0  / 2.54 * 100)
-    $slotH = [int](21.0 / 2.54 * 100)
+    $slotW = ${slotW}
+    $slotH = ${slotH}
 
-    # Center 6x21cm slot on the page
-    $slotX = [int](($pageW - $slotW) / 2)
-    $slotY = [int](($pageH - $slotH) / 2)
+    # ★ FIX #2: centered + calibration offset
+    $slotX = [int](($pageW - $slotW) / 2) + ${offX}
+    $slotY = [int](($pageH - $slotH) / 2) + ${offY}
 
-    # Preserve aspect ratio — contain (no stretch, no crop)
+    Write-Output ("Page: " + $pageW + "x" + $pageH + " | Slot: " + $slotW + "x" + $slotH + " @ (" + $slotX + "," + $slotY + ")")
+
+    # contain (preserve aspect ratio)
     $imgAspect  = $img.Width / $img.Height
     $slotAspect = $slotW / $slotH
 
@@ -107,13 +161,21 @@ $doc.add_PrintPage({
 
 try {
     $doc.Print()
+
+    # ★ FIX #4: verify PrintPage callback actually fired
+    if (-not $global:__printCalled) {
+        Write-Error "PRINT_FAILED: PrintPage callback never fired (image not drawn)"
+        exit 1
+    }
+
     Write-Output "PRINT_OK"
 } catch {
     Write-Error ("PRINT_FAILED: " + $_.Exception.Message)
     exit 1
 } finally {
-    $img.Dispose()
-    $doc.Dispose()
+    # ★ FIX #1 (cont.): now safe to dispose — Print() has returned
+    try { $img.Dispose() } catch {}
+    try { $doc.Dispose() } catch {}
 }
 `;
 }
@@ -136,6 +198,7 @@ const server = http.createServer((req, res) => {
       dir: SAVE_DIR,
       port: PORT,
       printer: PRINT_PRINTER_NAME || "(default)",
+      version: "2.1-fix-blank",
     }));
   }
 
@@ -193,7 +256,18 @@ const server = http.createServer((req, res) => {
     req.on("end", () => {
       let tmpImgPath = null, psPath = null;
       try {
-        const { dataUrl } = JSON.parse(body);
+        const payload = JSON.parse(body);
+        const {
+          dataUrl,
+          paperWidth  = 89,
+          paperHeight = 210,
+          imageWidth  = 60,
+          imageHeight = 210,
+          offsetX     = 0,
+          offsetY     = 0,
+          orientation = "portrait",
+        } = payload;
+
         if (!dataUrl) throw new Error("missing dataUrl");
         const m = /^data:image\/(png|jpeg|jpg);base64,(.+)$/i.exec(dataUrl);
         if (!m) throw new Error("invalid dataUrl");
@@ -203,8 +277,13 @@ const server = http.createServer((req, res) => {
         psPath     = path.join(os.tmpdir(), `apcomplus_print_${ts}.ps1`);
         fs.writeFileSync(tmpImgPath, Buffer.from(m[2], "base64"));
 
-        const psScript = buildPrintScript(tmpImgPath);
+        const psScript = buildPrintScript(tmpImgPath, {
+          paperWidth, paperHeight, imageWidth, imageHeight,
+          offsetX, offsetY, orientation,
+        });
         fs.writeFileSync(psPath, "\uFEFF" + psScript, "utf8");
+
+        console.log(`[PRINT REQ] image=${imageWidth}x${imageHeight}mm on paper=${paperWidth}x${paperHeight}mm offset=(${offsetX},${offsetY})mm orient=${orientation}`);
 
         exec(
           `powershell -NoProfile -ExecutionPolicy Bypass -File "${psPath}"`,
@@ -246,7 +325,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log("========================================");
-  console.log("✅ AP-ComPlus Helper กำลังทำงาน");
+  console.log("✅ AP-ComPlus Helper v2.1-fix-blank กำลังทำงาน");
   console.log(`   URL      : http://127.0.0.1:${PORT}`);
   console.log(`   DIR      : ${SAVE_DIR}`);
   console.log(`   Printer  : ${PRINT_PRINTER_NAME || "(Windows default)"}`);
